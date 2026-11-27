@@ -152,7 +152,12 @@ test('wake lock is requested when the start overlay closes', async ({ page }) =>
 
 test('scene Advanced controls are saved per scene', async ({ page }) => {
   await boot(page); await page.click('#start-flow');
-  await page.evaluate(() => { const el = document.querySelector('[data-option="amount"]'); el.value = '0.9'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  const s = await settings(page);
-  expect(s.sceneOptions[s.scene].amount).toBeCloseTo(0.9, 5);
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('[data-option]');
+    const id = el.dataset.option;
+    el.value = String(Number(el.max) * 0.9); el.dispatchEvent(new Event('input', { bubbles: true }));
+    const s = DJV.engineInstance.getState().settings;
+    return { id, scene: s.scene, saved: s.sceneOptions[s.scene][id], want: Number(el.value) };
+  });
+  expect(r.saved).toBeCloseTo(r.want, 5);
 });
