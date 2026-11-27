@@ -1,2 +1,121 @@
+:root {
+  --bg: #1a110c;
+  --surface: #2b1b12;
+  --surface-hover: #3a2418;
+  --line: #4a2f1f;
+  --ink: #ecd9c0;
+  --ink-muted: #b8a088;
+  --ember: #ff8a2a;
+  --ember-soft: #ffb066;
+  --pressed: #6b3214;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #stage { display: block; width: 100vw; height: 100vh; }
+body.cursor-hidden, body.cursor-hidden * { cursor: none !important; }
+
+#panel, #start {
+  font: 400 0.875rem/1.45 system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+  caret-color: var(--ember);
+  scrollbar-color: var(--line) transparent;
+}
+#panel ::selection, #start ::selection { background: var(--pressed); color: var(--ink); }
+#panel :focus-visible, #start :focus-visible { outline: 2px solid var(--ember-soft); outline-offset: 2px; }
+
+/* ---- panel ---- */
+#panel {
+  position: fixed; top: 0; bottom: 0; left: 0; width: 19rem; box-sizing: border-box;
+  padding: 1rem 1.25rem 2rem; overflow-y: auto;
+  background: var(--bg);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
+}
+#panel:not([hidden]) { animation: rise 280ms var(--ease-out); }
+
+#panel header { display: flex; justify-content: space-between; align-items: center; }
+#panel h1 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0.01em; }
+#panel h2 { margin: 1.6rem 0 0.6rem; font-size: 0.8125rem; font-weight: 600; color: var(--ember-soft); }
+#panel section { margin: 0; }
+
+button, select, summary { font: inherit; color: var(--ink); }
+button {
+  min-height: 2.25rem; padding: 0 0.75rem; border-radius: 6px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line);
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+button:hover:not(:disabled) { background: var(--surface-hover); }
+button[aria-pressed="true"] { background: var(--pressed); border-color: var(--ember); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+select {
+  width: 100%; min-height: 2.25rem; padding: 0 0.5rem; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+
+.seg { display: flex; gap: 4px; margin: 0 0 0.6rem; }
+.seg button { flex: 1; padding: 0 0.25rem; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+#audio-status { margin: 0 0 0.5rem; color: var(--ink-muted); min-height: 1.45em; }
+.meter { height: 4px; border-radius: 2px; background: var(--line); margin-bottom: 0.75rem; overflow: hidden; }
+#meter-fill { height: 100%; width: 0; background: var(--ember); transition: width 80ms linear; }
+
+.field { display: grid; gap: 0.25rem; margin: 0.5rem 0; }
+.field span, .slider span { color: var(--ink-muted); }
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 0.5rem; margin: 0.45rem 0; }
+.slider input { grid-column: 1 / -1; }
+.slider output { font-variant-numeric: tabular-nums; color: var(--ink); }
+.check { display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0; min-height: 1.75rem; }
+.check input { width: 1.1rem; height: 1.1rem; accent-color: var(--ember); }
+
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 1.25rem; background: transparent; margin: 0; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+  background: var(--ember-soft); border: 2px solid var(--bg);
+}
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--ember-soft); border: 2px solid var(--bg); }
+
+.scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.scene { width: 100%; display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: 0.6rem; text-align: left; }
+.scene svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.scene kbd { font: inherit; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+details { margin-top: 0.75rem; }
+summary { cursor: pointer; color: var(--ink-muted); min-height: 1.75rem; display: flex; align-items: center; }
+
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0; }
+.keys dt { color: var(--ember-soft); font-variant-numeric: tabular-nums; }
+.keys dd { margin: 0; color: var(--ink-muted); }
+
+/* ---- start overlay ---- */
+#start {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 1.5rem;
+  background: rgba(14, 8, 5, 0.82);
+}
+.start-inner { width: min(26rem, 100%); }
+.start-inner > * { animation: rise 420ms var(--ease-out) both; }
+.start-inner > :nth-child(2) { animation-delay: 40ms; }
+.start-inner > :nth-child(3) { animation-delay: 80ms; }
+.start-inner > :nth-child(n+4) { animation-delay: 120ms; }
+#start h1 { margin: 0 0 0.25rem; font-size: 2rem; font-weight: 600; letter-spacing: -0.01em; }
+#start .lede { margin: 0 0 1.5rem; color: var(--ink-muted); }
+#start button { display: block; width: 100%; min-height: 3rem; margin: 0.75rem 0 0; font-size: 1rem; }
+#start .primary { background: var(--pressed); border-color: var(--ember); }
+#start .primary:hover:not(:disabled) { background: #7d3c18; }
+#start .quiet { background: transparent; border-color: transparent; color: var(--ink-muted); min-height: 2.25rem; font-size: 0.875rem; }
+#start .hint { margin: 0.4rem 0 0.75rem; color: var(--ink-muted); }
+#start .row { margin-top: 0.75rem; flex-wrap: nowrap; }
+#start .row select { flex: 1; min-height: 3rem; }
+#start .row button { width: auto; margin: 0; padding: 0 1rem; }
+#start-msg { margin: 1rem 0 0; min-height: 1.45em; color: var(--ember-soft); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #panel:not([hidden]), .start-inner > * { animation: none; }
+  button, #meter-fill { transition: none; }
+}
+@media (max-width: 30rem) { #panel { width: 100%; } }

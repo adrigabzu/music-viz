@@ -8,8 +8,8 @@
 </head>
 <body>
   <canvas id="stage"></canvas>
-  <aside id="panel" hidden></aside>
-  <div id="start"></div>
+  <aside id="panel" aria-label="Controls"></aside>
+  <div id="start" role="dialog" aria-modal="true" aria-labelledby="start-title"></div>
 
   <script src="vendor/three.min.js"></script>
   <script src="js/core/namespace.js"></script>
@@ -21,5 +21,7 @@
   <script src="js/core/safety.js"></script>
   <script src="js/core/governor.js"></script>
   <script src="js/core/engine.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

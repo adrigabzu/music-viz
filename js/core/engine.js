@@ -63,6 +63,7 @@
       active = def;
       def.init(ctx);
       def.resize(size.w, size.h, ctx);
+      settings.scene = id;
       DJV.bus.emit('engine:scene', { id });
       return true;
     }
@@ -77,7 +78,8 @@
       const prev = settings;
       settings = Object.assign({}, settings, patch);
       if (patch.quality !== undefined) governor.setTier(patch.quality);
-      if (patch.scene !== undefined && patch.scene !== prev.scene) setScene(patch.scene);
+      if (patch.scene !== undefined && patch.scene !== prev.scene && !setScene(patch.scene)) settings.scene = prev.scene;
+      if (ctx && active) ctx.options = (settings.sceneOptions || {})[active.id] || {};
       DJV.bus.emit('settings:changed', settings);
     }
 
