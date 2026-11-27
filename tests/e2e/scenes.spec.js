@@ -6,7 +6,7 @@ const path = require('node:path');
 // Software GL in headless Chromium is slow with the heavier scenes; real GPUs are not.
 test.beforeEach(() => { test.slow(); });
 
-const SCENES = ['liquid', 'fluid'];
+const SCENES = ['liquid', 'fluid', 'kaleido'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');
 const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
@@ -98,4 +98,35 @@ test('fluid: is selectable with the 2 hotkey and exposes its controls', async ({
   await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'fluid');
   const ids = await page.evaluate(() => DJV.scenes.fluid.controls.map((c) => c.id));
   expect(ids).toEqual(['swirl', 'fade', 'flow']);
+});
+
+// Kaleido: the mirror-segment count may only change on a section event, never mid-phrase.
+test('kaleido: segment count changes only on frames where a section fired', async ({ page }) => {
+  await open(page, 'kaleido', 'dusk');
+  const rec = await page.evaluate(async () => {
+    const out = []; let n = 0;
+    const real = DJV.audio.sample;
+    DJV.audio.sample = (dt, sens) => {
+      const r = real(dt, sens);
+      n++;
+      r.signals.section = n % 45 === 0 ? 'drop' : null;
+      return r;
+    };
+    const orig = DJV.scenes.kaleido.update;
+    DJV.scenes.kaleido.update = function (dt, s, look, ctx) {
+      orig.call(this, dt, s, look, ctx);
+      out.push({ seg: ctx.debug.segments, section: s.section });
+    };
+    await new Promise((r) => setTimeout(r, 6000));
+    DJV.audio.sample = real; DJV.scenes.kaleido.update = orig;
+    return out;
+  });
+  expect(rec.length).toBeGreaterThan(60);
+  let changes = 0, badChanges = 0;
+  for (let i = 1; i < rec.length; i++) {
+    if (rec[i].seg !== rec[i - 1].seg) { changes++; if (!rec[i].section) badChanges++; }
+  }
+  expect(badChanges, 'segment changes without a section').toBe(0);
+  expect(changes, 'segment changes at sections').toBeGreaterThan(0);
+  expect(rec.every((r) => r.seg >= 6 && r.seg <= 12)).toBe(true);
 });
