@@ -6,7 +6,7 @@ const path = require('node:path');
 // Software GL in headless Chromium is slow with the heavier scenes; real GPUs are not.
 test.beforeEach(() => { test.slow(); });
 
-const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural'];
+const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');
 const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
@@ -198,4 +198,34 @@ test('neural: strong beats push new nodes in at the hand, in fours', async ({ pa
   });
   expect(r.after).toBeGreaterThan(r.before);
   expect(r.per).toBe(4);
+});
+
+// Murmuration: 1.5k-3k boids by tier; linked neighbours; bass tightens the flock, treble scatters it.
+test('murmuration: boid count is within 1.5k-3k and larger at high than at low', async ({ page }) => {
+  const counts = {};
+  for (const q of ['low', 'high']) {
+    await page.goto(`/index.html?scene=murmuration&mode=dusk&quality=${q}`);
+    await page.waitForFunction((q) => window.DJV && DJV.engineInstance && DJV.engineInstance.getState().tier === q && DJV.engineInstance.getState().debug && DJV.engineInstance.getState().debug.boids, q);
+    await page.waitForTimeout(300);
+    counts[q] = await page.evaluate(() => DJV.engineInstance.getState().debug.boids);
+  }
+  expect(counts.low).toBeGreaterThanOrEqual(1500);
+  expect(counts.high).toBeLessThanOrEqual(3000);
+  expect(counts.low).toBeLessThan(counts.high);
+});
+
+test('murmuration: bass tightens the flock and treble scatters it', async ({ page }) => {
+  await open(page, 'murmuration', 'dusk');
+  await page.waitForFunction(() => DJV.engineInstance.getState().debug && DJV.engineInstance.getState().debug.spread !== undefined);
+  const run = (bass, treble) => page.evaluate(async ([b, t]) => {
+    const real = DJV.audio.sample;
+    DJV.audio.sample = (dt, sens) => { const o = real(dt, sens); o.signals.bass = b; o.signals.treble = t; o.signals.energy = 0.5; return o; };
+    await new Promise((res) => setTimeout(res, 5000));
+    const spread = DJV.engineInstance.getState().debug.spread;
+    DJV.audio.sample = real;
+    return spread;
+  }, [bass, treble]);
+  const tight = await run(1, 0);
+  const scattered = await run(0, 1);
+  expect(scattered).toBeGreaterThan(tight);
 });
