@@ -45,15 +45,15 @@ The visuals only *analyse* the audio; they never play it back, so there is no ec
 
 | Key | Scene | What you see |
 |---|---|---|
-| `1` | **Liquid light show** | Oil-and-water blobs with cell borders and an iridescent rim. |
-| `2` | **Oil layers** | Three oil sheets of different pattern sizes and colours drifting in different directions, with oil drops on top; a fluid solver stirs it. |
+| `1` | **Lava lamp** | Glowing blobs in a warped flow with cell borders and an iridescent rim. |
+| `2` | **Liquid light** | A liquid light show in the manner of Bill Ham and the 1960s ballroom shows: a lamp shining through glass dishes of coloured liquid. Three layers of liquid, each with its own pattern size, colour and drift direction, with drops on top, stirred by a fluid solver. On a bright screen (Lantern) the layers are stained glass lit from behind and overlaps multiply into deeper colour. On a dark screen each layer is its own round projector and the pools of light add up. The lamp has a hotspot, heat boils up bubbles that swell and pop (treble), a strong beat presses the glass and shoves the liquid outward, and **Backlight** blends in light seen through the liquid. Options: *Swirl*, *Fade*, *Flow*, *Projector lamp*, *Boiling bubbles*, *Glass press*, *Backlight* (set a part to 0 to switch it off). |
 | `3` | **Kaleidoscopic bloom** | A mirrored, warped petal field. The mirror count changes only on a drop, breakdown or build. |
 | `4` | **Reaction-diffusion** | A Turing pattern (spots, stripes, coral) that drifts between regimes; bass seeds new growth. Needs float render targets (greyed out if missing). |
 | `5` | **Neural web** | A growing network of nodes and links with travelling pulses. After particles.js, a "hand" works it: *grab* (mids draw lines to it), *repulse* (a beat shoves nodes away), *bubble* (treble swells nearby nodes), *push* (a strong beat births four nodes). Your mouse is the hand while you move it; otherwise it wanders by itself. |
 | `6` | **Murmuration graph** | A 3D flock whose neighbours are linked by lines that fade with distance. Bass tightens it, treble scatters it, and the mouse parts it. |
 | `7` | **Mandelbrot zoom** | An endless dive into the Mandelbrot set: smooth colour, inked filaments, and a slow turn of the view. It zooms toward one of five spirals and valleys, comes back out, and picks another. Beats thump the zoom forward, a drop or breakdown pushes it (and, when deep, turns it around), and the colours flow through the palette on their own. Options: *Zoom speed* (0 holds still), *Colour flow*, *Detail*. |
 
-The **Oil layer** (`O`) is an optional post effect over any scene (refraction plus a warm thin-film sheen). It needs Medium or High quality.
+The **Liquid light overlay** (`L`) is an optional post effect over any scene (a faint refraction plus a warm thin-film sheen, as if the picture were projected through a film of liquid). It needs Medium or High quality.
 
 ## Controls
 
@@ -65,12 +65,12 @@ The control panel is hidden in fullscreen and wakes when you move the mouse. Cur
 | `B` | Brightness mode: **Lantern** (bright, lights the room), **Dusk**, **Ember** (dark with bright light) |
 | `P` | Palette: Auto, Ember, Sunset, Molten gold, Candle, Hot rose, **Neon club** (electric violet, hot magenta, cyan), **Indigo & copper** (indigo, copper, peach, lilac, periwinkle) |
 | `A` | Autopilot on/off |
-| `O` | Oil layer on/off |
+| `L` | Liquid light overlay on/off |
 | `↑` / `↓` | Master brightness |
 | `F` | Fullscreen |
 | `H` | Show or hide the panel |
 
-The **Auto** palette drifts only between the five warm palettes; Neon club and Indigo & copper are chosen by hand (they work in every scene, and best in the Mandelbrot one). Sliders: **Sensitivity** (how strongly it hears the music), **Speed** (how fast things change), **Reactivity**, **Accent** (how often the rare deep-violet accent appears), **Master brightness**, **Oil intensity**. **Scene options** holds a few controls per scene. **Quality** is Auto, Low, Medium or High; Auto keeps about 50 fps by lowering the render scale and switching tier.
+The **Auto** palette drifts only between the five warm palettes; Neon club and Indigo & copper are chosen by hand (they work in every scene, and best in the Mandelbrot one). Sliders: **Sensitivity** (how strongly it hears the music), **Speed** (how fast things change), **Reactivity**, **Accent** (how often the rare deep-violet accent appears), **Master brightness**, **Liquid light intensity**. **Scene options** holds a few controls per scene. **Quality** is Auto, Low, Medium or High; Auto keeps about 50 fps by lowering the render scale and switching tier.
 
 **Autopilot** (on by default) changes scene only at a drop, breakdown or build, never sooner than 90 seconds after the last change and never later than 240, with a 6-8 second crossfade. It never changes the brightness mode, and touching any control pauses it for 3 minutes. Picking a scene yourself cuts straight to it.
 
@@ -82,9 +82,9 @@ Built in, not a setting: at most 3 luminance flashes a second, no full-screen wh
 
 ## URL parameters
 
-Settings are remembered in the browser; URL parameters override them for that visit, e.g. `index.html?scene=fluid&mode=ember&palette=sunset&quality=high`.
+Settings are remembered in the browser; URL parameters override them for that visit, e.g. `index.html?scene=liquidlight&mode=ember&palette=sunset&quality=high`.
 
-`scene` (`liquid`, `fluid`, `kaleido`, `reaction`, `neural`, `murmuration`, `mandelbrot`), `mode`, `palette` (`auto`, `ember`, `sunset`, `molten-gold`, `candle`, `hot-rose`, `neon`, `indigo-copper`), `quality`, `oil` (`0`/`1`), `autopilot` (`0`/`1`), `sensitivity`, `speed`, `reactivity`, `accent`, `brightness`, `oilIntensity`. Invalid values are ignored.
+`scene` (`lava`, `liquidlight`, `kaleido`, `reaction`, `neural`, `murmuration`, `mandelbrot`), `mode`, `palette` (`auto`, `ember`, `sunset`, `molten-gold`, `candle`, `hot-rose`, `neon`, `indigo-copper`), `quality`, `liquidLight` (`0`/`1`), `autopilot` (`0`/`1`), `sensitivity`, `speed`, `reactivity`, `accent`, `brightness`, `liquidLightIntensity`. Invalid values are ignored. Links and saved settings from before the rename still work (`scene=fluid`, `scene=liquid`, `oil=1`, `oilIntensity`).
 
 ## Tests (development only)
 
@@ -101,12 +101,12 @@ Headless runs use software rendering, so they check behaviour and look, not real
     index.html        the page
     css/panel.css     the control panel and start overlay
     js/core/          settings, audio capture and analysis, flow mode, palette, safety limiter, quality governor,
-                      engine (renderer, transitions, oil), autopilot, spatial grid, fractal camera path, UI
+                      engine (renderer, transitions, liquid light overlay), autopilot, spatial grid, fractal camera path, UI
     js/scenes/        the six scenes
-    js/post/oil.js    the oil layer
+    js/post/lightoverlay.js    the liquid light overlay
     vendor/           three.js r160 (MIT) and its licence
     plan.md           the approved design
 
 ## Credits
 
-three.js r160 (MIT). The *Oil layers* flow solver follows the structure of Pavel Dobryakov's WebGL-Fluid-Simulation (MIT), written from scratch for this project. The network and flock scenes borrow ideas (distance-faded links, grab/repulse/bubble/push, random size and opacity, mixed shapes) from Vincent Garreau's particles.js; no code was copied.
+three.js r160 (MIT). The *Liquid light* flow solver follows the structure of Pavel Dobryakov's WebGL-Fluid-Simulation (MIT), written from scratch for this project. The network and flock scenes borrow ideas (distance-faded links, grab/repulse/bubble/push, random size and opacity, mixed shapes) from Vincent Garreau's particles.js; no code was copied.

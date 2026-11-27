@@ -159,7 +159,7 @@
       u.uAccentAmt.value = look.accentAmount;
       u.uExposure.value = look.exposure;
       u.uAdditive.value = look.additive ? 1 : 0;
-      u.uGlow.value = look.mode === 'dusk' ? 0.8 : 1;
+      u.uGlow.value = look.mode === 'dusk' ? 0.72 : 1;
       u.uSegA.value = st.from; u.uSegB.value = st.seg; u.uSegMix.value = st.mix >= 1 ? 0 : st.mix;
       if (st.mix >= 1) u.uSegA.value = st.seg;
       u.uDens.value = o.petals === undefined ? 1 : o.petals;

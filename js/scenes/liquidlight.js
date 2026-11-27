@@ -103,6 +103,11 @@
       uniform vec3 uBg, uAccent; uniform vec3 uRamp[5];
       uniform float uAccentAmt, uExposure, uAdditive, uTh, uShade, uGlow, uTime, uPulse;
       uniform vec2 uOff[3];
+      uniform float uLamp, uBacklight, uPressAmt, uBubP[16];
+      uniform vec2 uPressPos;
+      uniform vec3 uDish[3];
+      uniform int uNB;
+      uniform vec4 uBub[16];
 
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) {
@@ -139,18 +144,23 @@
         F.edge = 1.0 - smoothstep(0.0, 0.07, d2 - d1);
         return F;
       }
-      vec3 sheetAdd(vec3 c, Field F) {
+      // m is how much of this layer's projector reaches this pixel (1 = the whole screen, as before).
+      vec3 sheetAdd(vec3 c, Field F, float m) {
+        float a = F.a * m;
         vec3 body = pow(F.col, vec3(1.3)) * 0.72 * (1.0 - 0.2 * F.edge);
-        c += F.col * F.halo * 0.13 * uGlow;
-        c = mix(c, body, F.a * 0.72);
-        return c + mix(uRamp[4], uAccent, uAccentAmt * 0.5) * F.rim * (0.3 + 0.2 * uPulse);
+        c += F.col * F.halo * m * 0.13 * uGlow;
+        c = mix(c, body, a * 0.72);
+        return c + mix(uRamp[4], uAccent, uAccentAmt * 0.5) * F.rim * m * (0.3 + 0.2 * uPulse);
       }
-      vec3 sheetGlass(vec3 c, Field F) {
-        c *= mix(vec3(1.0), pow(F.col, vec3(1.1)) * 1.1, F.a * 0.55);
-        c *= 1.0 - 0.12 * F.edge * F.a;
-        c *= 1.0 - 0.07 * F.halo;
-        return c * (1.0 - 0.36 * F.rim);
+      vec3 sheetGlass(vec3 c, Field F, float m) {
+        float a = F.a * m;
+        c *= mix(vec3(1.0), pow(F.col, vec3(1.1)) * 1.1, a * 0.55);
+        c *= 1.0 - 0.12 * F.edge * a;
+        c *= 1.0 - 0.07 * F.halo * m;
+        return c * (1.0 - 0.36 * F.rim * m);
       }
+
+      float pow2(float x) { return x * x; }
 
       struct Drop { vec3 hue; float a, rim, lit, halo, m; };
 
@@ -171,34 +181,101 @@
         return o;
       }
 
-      vec3 additive(vec3 c, Drop o) {
+      vec3 additive(vec3 c, Drop o, float m) {
+        float a = o.a * m, halo = o.halo * m, rim = o.rim * m;
         vec3 body = o.hue * (0.58 + 0.5 * o.lit) * (0.82 + 0.18 * smoothstep(uTh, 1.6, o.m));
         vec3 edge = mix(uRamp[4], uAccent, uAccentAmt);
-        c += o.hue * o.halo * 0.26 * uGlow;
-        c = mix(c, body + c * 0.18, o.a * 0.9);
-        c = mix(c, edge * 0.85, o.rim * 0.22 * o.a);
+        c += o.hue * halo * 0.26 * uGlow;
+        c = mix(c, body + c * 0.18, a * 0.9);
+        c = mix(c, edge * 0.85, rim * 0.22 * a);
         return c;
       }
-      vec3 glass(vec3 c, Drop o) {
+      vec3 glass(vec3 c, Drop o, float m) {
+        float a = o.a * m;
         vec3 tint = pow(o.hue, vec3(1.1)) * (0.78 + 0.34 * o.lit);
-        c *= mix(vec3(1.0), tint, o.a * 0.92);
-        c *= 1.0 - 0.34 * o.rim;
-        c *= 1.0 - 0.06 * o.halo;
+        c *= mix(vec3(1.0), tint, a * 0.92);
+        c *= 1.0 - 0.34 * o.rim * m;
+        c *= 1.0 - 0.06 * o.halo * m;
         return c;
       }
 
+      // One projector's round pool of light: full inside, fading to nothing at its edge.
+      float dishMask(vec2 q, vec3 d) { return 1.0 - smoothstep(0.55, 1.0, length(q - d.xy) / d.z); }
+
       void main() {
         Drop a = probe(uL0), b = probe(uL1), c2 = probe(uL2);
+        float asp = uTexel.y / uTexel.x;
         // Three sheets of base liquid at different cell sizes, each its own colours and direction.
-        vec2 q = (vUv - 0.5) * vec2(uTexel.y / uTexel.x, 1.0);
+        vec2 q = (vUv - 0.5) * vec2(asp, 1.0);
         Field s0 = sheet(q, uOff[0], 0.8, 1.0, 0.44, mix(uRamp[0], uRamp[1], 0.7), uRamp[1]);
         Field s1 = sheet(q, uOff[1], 1.6, 11.0, 0.4, uRamp[2], mix(uRamp[2], uRamp[3], 0.4));
         Field s2 = sheet(q, uOff[2], 3.2, 23.0, 0.36, uRamp[3], mix(uRamp[3], uRamp[4], 0.5));
+
+        // The lamp: brightest in the middle, falling away toward the edges of the beam.
+        float hot = 1.0 - smoothstep(0.0, 1.45, length(q) / 0.62);
+        float vig = 1.0 - uLamp * 0.5 * (1.0 - hot);
+        vec3 lampCol = vec3(1.0, 0.92, 0.78);
+
+        // On a dark screen each layer is its own projector: a round pool of light, and the pools add up.
+        float m0 = 1.0, m1 = 1.0, m2 = 1.0;
+        if (uAdditive > 0.5) {
+          m0 = mix(1.0, dishMask(q, uDish[0]), uLamp);
+          m1 = mix(1.0, dishMask(q, uDish[1]), uLamp);
+          m2 = mix(1.0, dishMask(q, uDish[2]), uLamp);
+        }
+
         vec3 c = uBg;
-        if (uAdditive > 0.5) { c = sheetAdd(c, s0); c = sheetAdd(c, s1); c = sheetAdd(c, s2); }
-        else { c = sheetGlass(c, s0); c = sheetGlass(c, s1); c = sheetGlass(c, s2); }
-        if (uAdditive > 0.5) { c = additive(c, a); c = additive(c, b); c = additive(c, c2); }
-        else { c = glass(c, a); c = glass(c, b); c = glass(c, c2); }
+        if (uAdditive > 0.5) {
+          c = sheetAdd(c, s0, m0); c = sheetAdd(c, s1, m1); c = sheetAdd(c, s2, m2);
+          c = additive(c, a, m0); c = additive(c, b, m1); c = additive(c, c2, m2);
+          c += lampCol * clamp(m0 + m1 + m2 - 1.0, 0.0, 2.0) * 0.035 * uLamp * uGlow;     // where pools overlap
+          if (uBacklight > 0.001) {
+            // Stained glass lit from behind: the lamp's light through every liquid it crosses, so overlaps
+            // multiply into deeper colour, and clear gaps stay dark on this dark screen.
+            vec3 tr = vec3(1.0);
+            tr = sheetGlass(tr, s0, m0); tr = sheetGlass(tr, s1, m1); tr = sheetGlass(tr, s2, m2);
+            tr = glass(tr, a, m0); tr = glass(tr, b, m1); tr = glass(tr, c2, m2);
+            float clear = (1.0 - 0.9 * s0.a * m0) * (1.0 - 0.9 * s1.a * m1) * (1.0 - 0.9 * s2.a * m2)
+                        * (1.0 - 0.9 * a.a * m0) * (1.0 - 0.9 * b.a * m1) * (1.0 - 0.9 * c2.a * m2);
+            c = mix(c, uBg + lampCol * tr * (1.0 - clear) * 0.55 * uGlow, uBacklight);
+          }
+        } else {
+          c = sheetGlass(c, s0, 1.0); c = sheetGlass(c, s1, 1.0); c = sheetGlass(c, s2, 1.0);
+          c = glass(c, a, 1.0); c = glass(c, b, 1.0); c = glass(c, c2, 1.0);
+        }
+        c *= vig;
+        if (uAdditive > 0.5) c += lampCol * 0.05 * hot * hot * hot * uLamp * uGlow;     // the hotspot's glow
+
+        // Heat bubbles: clear vapour (less dye, more lamp), a dark refracting rim and a bright catch-light,
+        // swelling until they pop.
+        for (int i = 0; i < 16; i++) {
+          if (i >= uNB) break;
+          vec4 B = uBub[i]; float pop = uBubP[i];
+          vec2 d = (vUv - B.xy) * vec2(asp, 1.0);
+          float rr = B.z * (1.0 + 0.5 * pop), dist = length(d), al = B.w * (1.0 - 0.85 * pop);
+          float t = (dist - rr) / (rr * 0.1 + 0.0016);
+          float rim = exp(-t * t);
+          float inner = 1.0 - smoothstep(rr * 0.5, rr, dist);
+          float hl = rim * clamp(0.5 + 0.5 * dot(normalize(d + vec2(1e-5)), vec2(-0.6, 0.8)), 0.0, 1.0);
+          if (uAdditive > 0.5) {
+            c = mix(c, c * 0.8 + uRamp[4] * 0.2, inner * al * 0.5);
+            c -= c * rim * al * 0.25;
+            c += mix(uRamp[4], vec3(1.0), 0.5) * hl * al * (0.5 + 1.2 * pop) * uGlow;
+          } else {
+            c = mix(c, uBg * vig, inner * al * 0.45);
+            c *= 1.0 - 0.3 * rim * al;
+            c += vec3(0.2) * hl * al * (1.0 + pop);
+          }
+        }
+
+        // A pressed glass: the liquid thins, a brief bloom of lamp light and a ring spreading outward.
+        if (uPressAmt > 0.001) {
+          float pd = length((vUv - uPressPos) * vec2(asp, 1.0));
+          float ring = exp(-pow2((pd - (1.0 - uPressAmt) * 0.28) / 0.014));
+          float bloom = exp(-pd * pd / 0.014);
+          float lift = uPressAmt * (0.22 * bloom + 0.3 * ring * uPressAmt);
+          c = uAdditive > 0.5 ? c + mix(uRamp[4], vec3(1.0), 0.4) * lift * uGlow : mix(c, vec3(1.0), lift * 0.7);
+        }
         gl_FragColor = vec4(clamp(c * uExposure, 0.0, 1.0), 1.0);
       }`,
   };
@@ -366,6 +443,25 @@
       push(-1, cx, cy, 0, 0, [0, 0, 0], 0, 0.004);
     }
 
+    // Heat: the lamp boils the liquid, treble most of all. A bubble that pops gives the flow a small kick.
+    const boil = o.boil === undefined ? 0.5 : o.boil;
+    const pops = st.bub.update(dt, boil * calmF * (0.5 + 5 * treb + 1.2 * mid));
+    for (const p of pops) push(-1, p.x, p.y, rnd(-1, 1) * 50 * boil, rnd(-1, 1) * 50 * boil, [0, 0, 0], 0, 0.0025);
+
+    // A strong beat presses the glass: the liquid is shoved outward from one spot and a bloom of lamp light shows.
+    const press = o.press === undefined ? 0.5 : o.press;
+    st.pressCd -= dt;
+    st.pressAmt = Math.max(0, st.pressAmt - dt / 0.9);
+    if (press > 0.02 && on > 0.38 && st.pressCd <= 0) {
+      st.pressCd = 1.5; st.presses++; st.pressAmt = press;
+      const px = rnd(0.25, 0.75), py = rnd(0.25, 0.75);
+      st.pressPos = [px, py];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * 6.283;
+        push(-1, px + (0.05 * Math.cos(a)) / aspect, py + 0.05 * Math.sin(a), Math.cos(a) * 220 * press, Math.sin(a) * 220 * press, [0, 0, 0], 0, 0.004);
+      }
+    }
+
     // Sections.
     if (s.section === 'drop') {
       st.calm = 0;
@@ -427,6 +523,10 @@
       { id: 'swirl', label: 'Swirl', min: 0, max: 1, default: 0.4 },
       { id: 'fade', label: 'Fade', min: 0, max: 1, default: 0.3 },
       { id: 'flow', label: 'Flow', min: 0, max: 1, default: 0.6 },
+      { id: 'lamp', label: 'Projector lamp', min: 0, max: 1, default: 0.5 },
+      { id: 'boil', label: 'Boiling bubbles', min: 0, max: 1, default: 0.5 },
+      { id: 'press', label: 'Glass press', min: 0, max: 1, default: 0.5 },
+      { id: 'backlight', label: 'Backlight', min: 0, max: 1, default: 0.3 },
     ],
     supports(r) {
       const ok = r && r.capabilities && r.capabilities.isWebGL2 &&
@@ -454,6 +554,9 @@
           uRamp: { value: [0, 1, 2, 3, 4].map(() => new T.Vector3()) },
           uAccentAmt: { value: 0 }, uExposure: { value: 1 }, uAdditive: { value: 1 },
           uTh: { value: 0.35 }, uShade: { value: 2.5 }, uGlow: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 0 }, uOff: { value: [0, 1, 2].map(() => new T.Vector2()) },
+          uLamp: { value: 0.5 }, uBacklight: { value: 0.3 }, uPressAmt: { value: 0 }, uPressPos: { value: new T.Vector2(0.5, 0.5) },
+          uDish: { value: [0, 1, 2].map(() => new T.Vector3()) },
+          uNB: { value: 0 }, uBub: { value: Array.from({ length: 16 }, () => new T.Vector4()) }, uBubP: { value: new Float32Array(16) },
         }),
       };
       tierName = TIERS[ctx.tier] ? ctx.tier : 'med';
@@ -464,6 +567,7 @@
         t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, pre: 0, acc: [0.5, 0.5, 0.5],
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
         off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
+        bub: DJV.bubbles.create({ max: 16 }), pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
       };
     },
 
@@ -512,6 +616,23 @@
       st.pulse += (Math.min(1, s.bass * k) - st.pulse) * Math.min(1, h * 6);
       u.uPulse.value = st.pulse;
       u.uShade.value = 2.5 * (1 / rt.layers[0].texel.y) / 450; // lighting steady across dye resolutions
+
+      // The rig: lamp, backlight, one slowly wandering round projector per layer, bubbles and the press bloom.
+      u.uLamp.value = o.lamp === undefined ? 0.5 : o.lamp;
+      u.uBacklight.value = o.backlight === undefined ? 0.3 : o.backlight;
+      const RAD = [1.3, 1.15, 1.0];
+      for (let i = 0; i < 3; i++) {
+        u.uDish.value[i].set(
+          0.18 * aspect * Math.cos(st.t * 0.05 * (i + 1) + i * 2.1),
+          0.14 * Math.sin(st.t * 0.04 * (i + 1) + i * 1.3), RAD[i]);
+      }
+      const bs = st.bub.items;
+      for (let i = 0; i < bs.length; i++) { u.uBub.value[i].set(bs[i].x, bs[i].y, bs[i].r, bs[i].a); u.uBubP.value[i] = bs[i].pop; }
+      u.uNB.value = bs.length;
+      u.uPressAmt.value = st.pressAmt;
+      u.uPressPos.value.set(st.pressPos[0], st.pressPos[1]);
+      const dbg = ctx.debug;
+      dbg.bubbles = bs.length; dbg.bubblesBorn = st.bub.total; dbg.presses = st.presses;
     },
 
     render(ctx, target) {

@@ -27,8 +27,9 @@ Things the headless test browser cannot check. Tick them off on the real laptop,
 ## 4. Real speed
 
 - [ ] Frame rate on your laptop and projector at Auto quality: smooth at about 50 fps or more? If not, which scene and which tier? (The numbers in `tests/e2e/output/perf*.json` come from software rendering and say nothing about your GPU.)
-- [ ] Reaction-diffusion and Oil layers on the laptop's own GPU: smooth, or greyed out with a reason?
-- [ ] Oil layer (`O`) at Medium and High.
+- [ ] Reaction-diffusion and Liquid light on the laptop's own GPU: smooth, or greyed out with a reason?
+- [ ] Liquid light overlay (`L`) at Medium and High.
+- [ ] **Liquid light** scene on the wall in each mode: does Lantern read as light through stained glass, and do the round projector pools in Dusk and Ember feel like a real show? Try the Projector lamp, Boiling bubbles, Glass press and Backlight options (each 0 to 1) and note good defaults. Glass press is a quick local flash: judge it on the wall.
 - [ ] **Mandelbrot zoom** at full size: smooth at Auto, and deep zooms stay crisp (the zoom stops at about 4e-4 because single-precision GPU maths blocks up below that; if you see blocky pixels at the deepest point, tell me which point).
 - [ ] Mandelbrot on a slow GPU: the render scale drops rather than the frame rate; check Detail 0.5 helps.
 

@@ -20,7 +20,7 @@
         id: ++id,
         x: clamp(0.5 + spread(), 0.03, 0.97), y: clamp(0.5 + spread(), 0.03, 0.97),
         r: 0, a: 0, pop: 0,
-        age: 0, life: 0.8 + rng() * 2.2, rmax: 0.012 + rng() * 0.05, rise: 0.01 + rng() * 0.03,
+        age: 0, life: 0.8 + rng() * 2.2, rmax: 0.02 + rng() * 0.07, rise: 0.01 + rng() * 0.03,
       });
     }
 
