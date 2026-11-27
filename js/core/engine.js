@@ -22,6 +22,7 @@
     let size = { w: 0, h: 0 };
     let active = null, ctx = null;
     let outgoing = null, transition = null, rtA = null, rtB = null;
+    let oil = null, oilRT = null, oilTime = 0;
     const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
     // Fullscreen composite used by transitions: mixes two scene textures and optionally a palette glow.
@@ -190,7 +191,7 @@
       const rawMs = now - lastNow; lastNow = now;
       const dt = clamp(rawMs / 1000, 0, 0.1);
       const gov = governor.update(Math.min(rawMs, 100));
-      if (gov.tier !== tier) { tier = gov.tier; params = governor.params(tier); }
+      if (gov.tier !== tier) { tier = gov.tier; params = governor.params(tier); DJV.bus.emit('engine:tier', { tier, oilAllowed: !!params.oilAllowed }); }
       renderScale = gov.renderScale;
       fpsEma += (1000 / Math.max(rawMs, 1) - fpsEma) * 0.05;
       applySize();
@@ -220,6 +221,18 @@
       sync(ctx); if (outgoing) sync(outgoing.ctx);
       const sdt = dt * settings.speed;
 
+      // Oil layer: the scene goes to an offscreen target, then through the oil pass to the canvas.
+      const useOil = !!settings.oil && !!params.oilAllowed;
+      if (useOil) {
+        if (!oilRT || oilRT.width !== size.w || oilRT.height !== size.h) {
+          if (oilRT) oilRT.dispose();
+          oilRT = new THREE.WebGLRenderTarget(size.w, size.h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
+        }
+        if (!oil) oil = DJV.oil.create(THREE, renderer);
+        oilTime += dt;
+      } else if (oilRT) { oilRT.dispose(); oilRT = null; }
+      const out = useOil ? oilRT : null;
+
       if (transition) {
         transition.t += dt;
         const p = transition.t / transition.dur;
@@ -227,7 +240,7 @@
       }
       if (!transition) {
         active.update(sdt, signals, look, ctx);
-        active.render(ctx, null);
+        active.render(ctx, out);
       } else {
         const p = transition.t / transition.dur, bu = blendMat.uniforms;
         if (transition.mode === 'crossfade') {
@@ -242,9 +255,10 @@
         const g = look.ramp[3], h = look.ramp[4];
         bu.uGlowCol.value.set((g[0] * 0.7 + h[0] * 0.3) * look.exposure, (g[1] * 0.7 + h[1] * 0.3) * look.exposure, (g[2] * 0.7 + h[2] * 0.3) * look.exposure);
         bu.tA.value = rtA.texture; bu.tB.value = rtB.texture;
-        renderer.setRenderTarget(null);
+        renderer.setRenderTarget(out);
         renderer.render(blendScene, blendCam);
       }
+      if (useOil) oil.render(oilRT.texture, null, look, (settings.oilIntensity === undefined ? 0.5 : settings.oilIntensity) * (0.8 + 0.2 * signals.energy), oilTime);
       frames++;
       drawProbes();
     }

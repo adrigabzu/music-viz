@@ -130,6 +130,8 @@
       $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)));
       $('#ctl-palette').value = s.palette;
       $('#ctl-oil').checked = !!s.oil;
+      const oilOk = !!engine.getState().params.oilAllowed;           // needs Medium or High quality
+      ['#ctl-oil', '#ctl-oilIntensity'].forEach((sel) => { const el = $(sel); el.disabled = !oilOk; el.title = oilOk ? '' : 'Oil layer needs Medium or High quality'; });
       $('#ctl-autopilot').checked = !!s.autopilot;
       $('#ctl-quality').value = s.quality;
       $$('[data-scene]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scene === s.scene)));
@@ -226,6 +228,7 @@
     DJV.bus.on('audio:level', (v) => { $('#meter-fill').style.width = Math.round(v * 100) + '%'; });
     DJV.bus.on('settings:changed', () => { sync(); scheduleSave(); });
     DJV.bus.on('engine:scene', () => { sync(); buildAdvanced(); });
+    DJV.bus.on('engine:tier', () => sync());
 
     // ---------- display ----------
     function toggleFullscreen() {
