@@ -18,12 +18,13 @@
     neural: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="11" cy="18" r="2"/><path d="M7 6.6 17 7.6M6.2 7.8 10 16M17.6 9.6 12.4 16.6"/>',
     murmuration: '<circle cx="4" cy="14" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="14" cy="13" r="1.2"/><circle cx="19" cy="7" r="1.2"/><circle cx="12" cy="19" r="1.2"/><path d="M4 14 9 9 14 13 19 7M14 13 12 19"/>',
     liquid: '<circle cx="9" cy="10" r="5.5"/><circle cx="16" cy="14" r="4"/>',
+    fluid: '<path d="M4 14c3-6 7-6 8-1s5 4 8-3"/><path d="M4 19c3-5 7-5 8-1s5 3 8-2"/>',
     reaction: '<circle cx="6" cy="6" r="2.2"/><circle cx="15" cy="5" r="1.4"/><circle cx="10" cy="13" r="2.6"/><circle cx="19" cy="14" r="2"/><circle cx="6" cy="19" r="1.4"/>',
     kaleido: '<path d="M12 12 12 3M12 12l7.8-4.5M12 12l7.8 4.5M12 12v9M12 12l-7.8 4.5M12 12 4.2 7.5"/><circle cx="12" cy="12" r="2"/>',
   };
   const FALLBACK_MARK = '<circle cx="12" cy="12" r="7"/>';
   const KEYS = [
-    ['1 – 5', 'Select scene'], ['B', 'Brightness mode'], ['P', 'Palette'], ['A', 'Autopilot'],
+    ['1 – 9', 'Select scene'], ['B', 'Brightness mode'], ['P', 'Palette'], ['A', 'Autopilot'],
     ['O', 'Oil layer'], ['↑ ↓', 'Master brightness'], ['F', 'Fullscreen'], ['H', 'Show or hide panel'],
   ];
 
@@ -143,7 +144,7 @@
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'scene'; b.dataset.scene = id;
-      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARKS[id] || FALLBACK_MARK}</svg><span>${esc(def.name || id)}</span><kbd>${i < 5 ? i + 1 : ''}</kbd>`;
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARKS[id] || FALLBACK_MARK}</svg><span>${esc(def.name || id)}</span><kbd>${i < 9 ? i + 1 : ''}</kbd>`;
       if (!sup.ok) { b.disabled = true; b.title = sup.reason || 'Not supported on this device'; }
       b.addEventListener('click', () => apply({ scene: id }));
       li.appendChild(b); sceneList.appendChild(li);
@@ -294,7 +295,7 @@
       if (!start.hidden) return;
       const s = settings();
       const k = e.key;
-      if (/^[1-5]$/.test(k)) {
+      if (/^[1-9]$/.test(k)) {
         const id = DJV.sceneOrder[Number(k) - 1];
         const def = id && DJV.scenes[id];
         if (def && (!def.supports || def.supports(engine.renderer).ok)) apply({ scene: id });

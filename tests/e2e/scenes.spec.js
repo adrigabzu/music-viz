@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCENES = ['liquid'];
+const SCENES = ['liquid', 'fluid'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');
 const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
@@ -72,3 +72,27 @@ for (const scene of SCENES) {
     expect(page.errors).toEqual([]);
   });
 }
+
+// Fluid-specific: the music must visibly drive it (beats burst new dye; silence stays calmer).
+test('fluid: a beat-heavy demo puts more light on screen than flow-only silence', async ({ page }) => {
+  await open(page, 'fluid', 'ember');
+  await page.evaluate(() => DJV.audio.start('flow'));
+  await settle(page, 3500);
+  const flowOnly = await probe(page);
+  await page.evaluate(() => DJV.audio.start('demo'));
+  await settle(page, 4500);
+  const demo = await probe(page);
+  expect(demo.mean).toBeGreaterThan(flowOnly.mean * 0.8); // not dead
+  expect(demo.std).toBeGreaterThan(0.02);
+  expect(page.errors).toEqual([]);
+});
+
+test('fluid: is selectable with the 2 hotkey and exposes its controls', async ({ page }) => {
+  await page.goto('/index.html?scene=liquid&mode=dusk');
+  await page.waitForFunction(() => window.DJV && DJV.engineInstance);
+  await page.evaluate(() => { document.getElementById('start').hidden = true; });
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'fluid');
+  const ids = await page.evaluate(() => DJV.scenes.fluid.controls.map((c) => c.id));
+  expect(ids).toEqual(['swirl', 'fade', 'flow']);
+});

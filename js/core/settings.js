@@ -10,7 +10,7 @@
   };
 
   const SETS = {
-    scene: ['liquid', 'kaleido', 'reaction', 'neural', 'murmuration'],
+    scene: ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration'],
     mode: ['lantern', 'dusk', 'ember'],
     palette: ['auto', 'ember', 'sunset', 'molten-gold', 'candle', 'hot-rose'],
     quality: ['auto', 'low', 'med', 'high'],
