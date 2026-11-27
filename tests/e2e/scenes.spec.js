@@ -1,0 +1,74 @@
+// Shared assertions run for every registered scene (add ids to SCENES as scenes are built).
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SCENES = ['liquid'];
+const MODES = ['lantern', 'dusk', 'ember'];
+const OUT = path.join(__dirname, 'output');
+const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
+
+async function open(page, scene, mode, viewport) {
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
+  if (viewport) await page.setViewportSize(viewport);
+  await page.goto(`/index.html?scene=${scene}&mode=${mode}`);
+  await page.waitForFunction(() => window.DJV && DJV.engineInstance);
+  await page.evaluate(() => { document.getElementById('start').hidden = true; document.getElementById('panel').hidden = true; });
+}
+const settle = (page, ms) => page.waitForTimeout(ms);
+const probe = (page) => page.evaluate(() => DJV.engineInstance.probe({}));
+
+for (const scene of SCENES) {
+  for (const mode of MODES) {
+    test(`${scene} / ${mode}: renders with demo audio, no errors, right brightness, not flat`, async ({ page }) => {
+      await open(page, scene, mode);
+      await page.evaluate(() => DJV.audio.start('demo'));
+      await settle(page, 3000);
+      const p = await probe(page);
+      await page.screenshot({ path: path.join(OUT, `${scene}-${mode}.png`) });
+      const [lo, hi] = LIMITS[mode];
+      expect(p.mean, 'mean luminance').toBeGreaterThanOrEqual(lo);
+      expect(p.mean, 'mean luminance').toBeLessThanOrEqual(hi);
+      expect(p.std, 'luminance std').toBeGreaterThan(0.02);
+      expect(await page.evaluate(() => DJV.engineInstance.getState().sceneId)).toBe(scene);
+      expect(page.errors).toEqual([]);
+    });
+  }
+
+  test(`${scene}: keeps moving in flow mode (no audio)`, async ({ page }) => {
+    await open(page, scene, 'dusk');
+    await page.evaluate(() => DJV.audio.start('flow'));
+    await settle(page, 1500);
+    const a = await probe(page);
+    await settle(page, 2000);
+    const b = await probe(page);
+    const diff = a.lum.reduce((s, v, i) => s + Math.abs(v - b.lum[i]), 0) / a.lum.length;
+    expect(diff).toBeGreaterThan(0.002);
+  });
+
+  test(`${scene}: portrait 900x1600 is not flat`, async ({ page }) => {
+    await open(page, scene, 'dusk', { width: 900, height: 1600 });
+    await page.evaluate(() => DJV.audio.start('demo'));
+    await settle(page, 2000);
+    const p = await probe(page);
+    expect(p.std).toBeGreaterThan(0.02);
+    expect(page.errors).toEqual([]);
+  });
+
+  test(`${scene}: records frame rate per quality tier`, async ({ page }) => {
+    await open(page, scene, 'dusk');
+    await page.evaluate(() => DJV.audio.start('demo'));
+    const file = path.join(OUT, 'perf.json');
+    const perf = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    for (const tier of ['low', 'med', 'high']) {
+      await page.evaluate((tier) => DJV.engineInstance.setSettings({ quality: tier }), tier);
+      await settle(page, 2500);
+      const st = await page.evaluate(() => { const s = DJV.engineInstance.getState(); return { fps: s.fps, w: s.size.w, h: s.size.h }; });
+      perf[`${scene}@${tier}`] = { fps: Math.round(st.fps * 10) / 10, size: `${st.w}x${st.h}`, note: 'headless software GL, indicative only' };
+    }
+    fs.writeFileSync(file, JSON.stringify(perf, null, 2));
+    expect(page.errors).toEqual([]);
+  });
+}
