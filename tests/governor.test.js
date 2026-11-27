@@ -58,3 +58,27 @@ test('pinned tiers expose their parameters and keep render scale at 1', () => {
   assert.ok(low.particleScale < med.particleScale && med.particleScale < high.particleScale);
   assert.ok(low.gridSize === 512 && high.gridSize === 1024);
 });
+
+// A 60 Hz display delivers 16.7 ms frames at best, so "plenty of headroom" must be judged against that cadence,
+// not against a fixed 16 ms (which a 60 Hz display can never beat).
+test('on a 60 Hz display the scale recovers after a slow stretch', () => {
+  const g = make();
+  assert.ok(feed(g, 28, 7).renderScale < 1, 'dropped during the slow stretch');
+  assert.strictEqual(feed(g, 1000 / 60, 40).renderScale, 1);
+});
+
+test('on a 60 Hz display, repeated slow stretches (crossfades) do not leave it stuck at low', () => {
+  const g = make();
+  for (let i = 0; i < 6; i++) { feed(g, 28, 7); feed(g, 1000 / 60, 40); }
+  const r = feed(g, 1000 / 60, 60);
+  assert.strictEqual(r.renderScale, 1);
+  assert.notStrictEqual(r.tier, 'low');
+});
+
+test('frames flagged as transitioning never count against quality', () => {
+  const g = make();
+  let r;
+  for (let t = 0; t < 60000; t += 40) r = g.update(40, { transitioning: true });
+  assert.strictEqual(r.renderScale, 1);
+  assert.strictEqual(r.tier, 'med');
+});

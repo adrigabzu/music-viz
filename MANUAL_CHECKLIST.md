@@ -20,7 +20,7 @@ Things the headless test browser cannot check. Tick them off on the real laptop,
 
 ## 3. Display and projector
 
-- [ ] **Send to projector** places the fullscreen page on the second display (it only appears where the browser supports it).
+- [ ] **Send to projector** places the fullscreen page on the second display (it only appears where the browser supports it). The first click may only show a permission prompt; if so, does a second click work?
 - [ ] Fullscreen on the projector, cursor and panel hide after 3 seconds, and `H` brings the panel back.
 - [ ] The screen does not sleep during a long set.
 

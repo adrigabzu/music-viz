@@ -176,3 +176,23 @@ test('a mousemove event at unchanged coordinates does not wake the cursor or pan
   await expect(page.locator('body')).not.toHaveClass(/cursor-hidden/);
   await expect(page.locator('#panel')).toBeVisible();
 });
+
+test('hotkeys keep working after a dropdown or checkbox was used, and never change the focused control', async ({ page }) => {
+  await boot(page);
+  await page.click('#start-flow');
+  await page.selectOption('#ctl-palette', 'sunset');
+  await page.focus('#ctl-palette');               // a real click on the dropdown leaves it focused
+  const mode0 = (await settings(page)).mode, bright0 = (await settings(page)).brightness;
+  await page.keyboard.press('b');
+  expect((await settings(page)).mode).not.toBe(mode0);
+  await page.keyboard.press('ArrowDown');
+  expect((await settings(page)).brightness).toBeLessThan(bright0);
+  expect((await settings(page)).palette, 'ArrowDown/letters must not change the focused dropdown').toBe('sunset');
+  await page.keyboard.press('h');                 // letters must not type-ahead into the dropdown either
+  expect((await settings(page)).palette).toBe('sunset');
+  // and after a checkbox
+  await page.focus('#ctl-oil'); await page.keyboard.press('Space');
+  const m = (await settings(page)).mode;
+  await page.keyboard.press('b');
+  expect((await settings(page)).mode).not.toBe(m);
+});

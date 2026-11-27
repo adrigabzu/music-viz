@@ -294,10 +294,14 @@
     document.addEventListener('keydown', (e) => {
       bumpIdle();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      // Sliders and text fields keep their own keys. A focused dropdown or checkbox must not swallow the hotkeys
+      // (or let arrows and letters change it behind the DJ's back), so there the hotkeys win.
+      const t = e.target, tag = t && t.tagName;
+      if (tag === 'TEXTAREA' || (tag === 'INPUT' && t.type !== 'checkbox' && t.type !== 'radio')) return;
       if (!start.hidden) return;
       const s = settings();
       const k = e.key;
+      if ((tag === 'SELECT' || tag === 'INPUT') && /^([1-9]|[bpaofh]|ArrowUp|ArrowDown)$/i.test(k)) e.preventDefault();
       if (/^[1-9]$/.test(k)) {
         const id = DJV.sceneOrder[Number(k) - 1];
         const def = id && DJV.scenes[id];

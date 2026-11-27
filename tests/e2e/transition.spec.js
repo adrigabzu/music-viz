@@ -97,3 +97,14 @@ test('real scenes (neural, kaleido, fluid, murmuration) transition without error
   }
   expect(page.errors).toEqual([]);
 });
+
+test('an unsupported starting scene falls back to a supported one instead of a black screen', async ({ page }) => {
+  await boot(page, 'fakeNo');
+  const r = await page.evaluate(() => { const s = __eng.getState(); return { id: s.sceneId, saved: s.settings.scene, frames: s.frames }; });
+  expect(r.id, 'a scene is running').toBeTruthy();
+  expect(r.id).not.toBe('fakeNo');
+  expect(r.saved, 'settings follow the scene that is actually running').toBe(r.id);
+  const m = await page.evaluate(() => __eng.probe({}));
+  expect(m.w).toBeGreaterThan(0);
+  expect(page.errors).toEqual([]);
+});

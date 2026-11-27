@@ -229,3 +229,28 @@ test('murmuration: bass tightens the flock and treble scatters it', async ({ pag
   const scattered = await run(0, 1);
   expect(scattered).toBeGreaterThan(tight);
 });
+
+// Corrupt or hand-edited saved scene options must not hang or break a scene.
+test('absurd saved scene options are clamped to the control ranges', async ({ page }) => {
+  test.setTimeout(90000);
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  await page.goto('/index.html?noboot');
+  await page.waitForFunction(() => window.DJV && DJV.boot);
+  await page.evaluate(() => {
+    window.__eng = DJV.boot({
+      scene: 'murmuration', quality: 'low', autopilot: false,
+      sceneOptions: { murmuration: { flockSize: 1e9, linkRadius: 'x' }, reaction: { speed: 1e6 }, neural: { density: NaN } },
+    });
+    document.getElementById('start').hidden = true;
+  });
+  await page.waitForFunction(() => __eng.getState().frames > 20, null, { timeout: 30000 });
+  expect(await page.evaluate(() => __eng.getState().debug.boids)).toBeLessThanOrEqual(3000);
+  for (const id of ['reaction', 'neural']) {
+    await page.evaluate((id) => __eng.setSettings({ scene: id }), id);
+    await page.waitForFunction((id) => __eng.getState().sceneId === id, id);
+    const f = await page.evaluate(() => __eng.getState().frames);
+    await page.waitForFunction((f) => __eng.getState().frames > f + 10, f, { timeout: 30000 });
+  }
+  expect(page.errors).toEqual([]);
+});

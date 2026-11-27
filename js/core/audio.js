@@ -6,7 +6,7 @@
 
   let ctx = null, analyser = null, freq = null, analyzer = null;
   let stream = null, sourceNode = null, demo = null;
-  let alive = false, shown = 'idle', time = 0, sourceKind = 'flow';
+  let alive = false, shown = 'idle', time = 0, sourceKind = 'flow', startGen = 0;
   let supervisor = newSupervisor();
 
   function newSupervisor() {
@@ -128,7 +128,16 @@
     setStatus('live', 'Demo');
   }
 
+  // A start that was overtaken while a permission prompt was open (the DJ clicked something else) must not
+  // attach: its stream is released and nothing is reported.
+  function superseded(gen, s) {
+    if (gen === startGen) return false;
+    if (s) s.getTracks().forEach((t) => t.stop());
+    return true;
+  }
+
   async function start(kind, opts) {
+    const gen = ++startGen;
     teardown();
     sourceKind = kind;
     try {
@@ -145,6 +154,7 @@
         const audio = Object.assign({}, NO_PROCESSING);
         if (opts && opts.deviceId) audio.deviceId = { exact: opts.deviceId };
         const s = await navigator.mediaDevices.getUserMedia({ audio });
+        if (superseded(gen, s)) return { ok: false, superseded: true };
         attachStream(s);
         return { ok: true };
       }
@@ -155,6 +165,7 @@
           video: { frameRate: 1 },
           systemAudio: 'include',
         });
+        if (superseded(gen, s)) return { ok: false, superseded: true };
         // Keep the video track running (stopping it can end the shared audio); just stop it costing anything.
         s.getVideoTracks().forEach((t) => { t.enabled = false; });
         if (s.getAudioTracks().length === 0) {
@@ -166,6 +177,7 @@
       }
       return fail('Unknown audio source: ' + kind);
     } catch (e) {
+      if (gen !== startGen) return { ok: false, superseded: true };   // an overtaken start must not tear down the newer one
       return fail(describeError(e, kind));
     }
   }

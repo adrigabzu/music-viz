@@ -147,6 +147,27 @@ test('a silent system share explains what to check', async ({ page }) => {
   expect(r).toMatch(/Share system audio/);
 });
 
+test('a start that is superseded while the permission prompt is open releases its stream and does not error', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const statuses = [];
+    DJV.bus.on('audio:status', (s) => statuses.push(s));
+    navigator.mediaDevices.getUserMedia = () => new Promise((res) => setTimeout(() => {
+      const ac = new AudioContext(); const d = ac.createMediaStreamDestination();
+      window.__late = d.stream.getAudioTracks()[0]; res(d.stream);
+    }, 300));
+    const slow = DJV.audio.start('input');             // the permission prompt is open...
+    const flow = await DJV.audio.start('flow');        // ...and the DJ clicks "Flow only"
+    const res = await slow;                            // ...then grants permission
+    return { flow, res, late: window.__late.readyState, errors: statuses.filter((s) => s.state === 'error').map((s) => s.message),
+      last: statuses[statuses.length - 1], flowing: DJV.audio.sample(1 / 60, 1).flowing };
+  });
+  expect(r.late, 'the late microphone stream must be stopped').toBe('ended');
+  expect(r.errors).toEqual([]);
+  expect(r.last.state).toBe('flowing');
+  expect(r.flowing).toBe(true);
+  expect(page.errors).toEqual([]);
+});
+
 test('flow source needs no AudioContext', async ({ page }) => {
   const r = await page.evaluate(async () => {
     const Orig = window.AudioContext; window.__ac = 0;

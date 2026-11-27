@@ -99,8 +99,20 @@
       active = null; ctx = null;
     }
 
+    // Saved scene options are untrusted (hand-edited or from an older version): keep only the numbers each control
+    // declares, clamped to its range, so a bad value can never hang a scene or turn its maths to NaN.
+    function cleanOptions(id) {
+      const raw = (settings.sceneOptions || {})[id], def = DJV.scenes[id], out = {};
+      if (!raw || typeof raw !== 'object' || !def || !def.controls) return out;
+      def.controls.forEach((c) => {
+        const v = raw[c.id];
+        if (typeof v === 'number' && Number.isFinite(v)) out[c.id] = clamp(v, c.min, c.max);
+      });
+      return out;
+    }
+
     function makeCtx(id) {
-      return { THREE, renderer, size: { w: size.w, h: size.h }, tier, params, options: (settings.sceneOptions || {})[id] || {}, debug: {}, pointer };
+      return { THREE, renderer, size: { w: size.w, h: size.h }, tier, params, options: cleanOptions(id), debug: {}, pointer };
     }
     // Initialises a scene without touching the active one; null (with an engine:error) if unsupported.
     function initScene(id) {
@@ -154,7 +166,7 @@
       settings = Object.assign({}, settings, patch);
       if (patch.quality !== undefined) governor.setTier(patch.quality);
       if (patch.scene !== undefined && patch.scene !== prev.scene && !setScene(patch.scene, { duration: 0 })) settings.scene = prev.scene;
-      if (ctx && active) ctx.options = (settings.sceneOptions || {})[active.id] || {};
+      if (ctx && active) ctx.options = cleanOptions(active.id);
       DJV.bus.emit('settings:changed', settings);
     }
 
@@ -190,7 +202,7 @@
       const now = performance.now();
       const rawMs = now - lastNow; lastNow = now;
       const dt = clamp(rawMs / 1000, 0, 0.1);
-      const gov = governor.update(Math.min(rawMs, 100));
+      const gov = governor.update(Math.min(rawMs, 100), { transitioning: !!transition });
       if (gov.tier !== tier) { tier = gov.tier; params = governor.params(tier); DJV.bus.emit('engine:tier', { tier, oilAllowed: !!params.oilAllowed }); }
       renderScale = gov.renderScale;
       fpsEma += (1000 / Math.max(rawMs, 1) - fpsEma) * 0.05;
@@ -263,18 +275,27 @@
       drawProbes();
     }
 
+    // Builds the wanted scene, or the first supported one if it cannot run here (no black screen).
+    function buildWithFallback(id) {
+      if (id && buildScene(id)) return true;
+      const alt = DJV.sceneOrder.find((s) => s !== id && DJV.scenes[s] && (!DJV.scenes[s].supports || DJV.scenes[s].supports(renderer).ok));
+      return alt ? buildScene(alt) : false;
+    }
+
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
     canvas.addEventListener('webglcontextrestored', () => {
       const id = active && active.id;
       size = { w: 0, h: 0 };
-      endTransition();
-      if (id) { active.dispose(ctx); active = null; applySize(); buildScene(id); }
-      lost = false; lastNow = performance.now();
+      try {
+        endTransition();
+        if (id) { try { active.dispose(ctx); } catch (e) { /* its GL objects are already gone */ } active = null; applySize(); buildWithFallback(id); }
+      } catch (e) { console.error(e); }
+      lost = false; lastNow = performance.now();       // never stay frozen, even if the rebuild threw
     });
     root.addEventListener('resize', () => applySize());
 
     applySize();
-    if (settings.scene) setScene(settings.scene);
+    if (settings.scene && !setScene(settings.scene)) { if (buildWithFallback(settings.scene)) settings.scene = active.id; }
     requestAnimationFrame(tick);
 
     const api = {
