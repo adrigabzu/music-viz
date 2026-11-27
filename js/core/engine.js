@@ -15,13 +15,22 @@
     let settings = Object.assign({}, initialSettings);
     governor.setTier(settings.quality);
 
-    let tier = 'med', renderScale = 1, params = governor.params(tier);
+    let tier = ['low', 'med', 'high'].includes(settings.quality) ? settings.quality : 'med';
+    let renderScale = 1, params = governor.params(tier);
     let size = { w: 0, h: 0 };
     let active = null, ctx = null;
     let lost = false, frames = 0, fpsEma = 50, lastNow = performance.now();
     let lastLook = null, lastFlowing = false;
     let autoPalette = { from: 'ember', to: null, t: 0 };
     const probes = [];
+    // Pointer for interactive scenes: only counts as active for 4 s after it actually moves
+    // (Chrome also sends synthetic moves at unchanged coordinates, which are ignored).
+    const pointer = { x: 0.5, y: 0.5, active: false, at: -1e9 };
+    root.addEventListener('mousemove', (e) => {
+      const x = e.clientX / Math.max(1, root.innerWidth), y = e.clientY / Math.max(1, root.innerHeight);
+      if (x === pointer.x && y === pointer.y) return;
+      pointer.x = x; pointer.y = y; pointer.at = performance.now();
+    });
     const probeCanvas = document.createElement('canvas');
     probeCanvas.width = 64; probeCanvas.height = 36;
     const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
@@ -136,6 +145,8 @@
       lastLook = look;
 
       ctx.size.w = size.w; ctx.size.h = size.h; ctx.tier = tier; ctx.params = params;
+      pointer.active = now - pointer.at < 4000;
+      ctx.pointer = pointer;
       active.update(dt * settings.speed, signals, look, ctx);
       active.render(ctx, null);
       frames++;
@@ -160,7 +171,7 @@
       setAutoPalette(from, to, t) { autoPalette = { from, to, t }; },
       getState: () => ({
         sceneId: active && active.id, renderScale, tier, fps: fpsEma, flowing: lastFlowing,
-        frames, look: lastLook, params, settings, size: { w: size.w, h: size.h },
+        frames, look: lastLook, params, settings, size: { w: size.w, h: size.h }, debug: ctx ? ctx.debug : null,
       }),
       // Test/debug aid: resolves after the next rendered frame with luminance stats of the canvas.
       probe: (opts) => new Promise((resolve) => probes.push({ opts: opts || {}, resolve })),

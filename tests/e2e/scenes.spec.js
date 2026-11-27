@@ -6,7 +6,7 @@ const path = require('node:path');
 // Software GL in headless Chromium is slow with the heavier scenes; real GPUs are not.
 test.beforeEach(() => { test.slow(); });
 
-const SCENES = ['liquid', 'fluid', 'kaleido'];
+const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');
 const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
@@ -129,4 +129,73 @@ test('kaleido: segment count changes only on frames where a section fired', asyn
   expect(badChanges, 'segment changes without a section').toBe(0);
   expect(changes, 'segment changes at sections').toBeGreaterThan(0);
   expect(rec.every((r) => r.seg >= 6 && r.seg <= 12)).toBe(true);
+});
+
+// Reaction-diffusion needs float render targets; without them it is greyed out with a reason, no fallback.
+test('reaction: without float render targets the scene is disabled in the panel with its reason', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (n) { return /EXT_color_buffer/.test(n) ? null : orig.call(this, n); };
+  });
+  await page.goto('/index.html?scene=liquid&mode=dusk');
+  await page.waitForFunction(() => window.DJV && DJV.engineInstance);
+  const btn = page.locator('[data-scene="reaction"]');
+  await expect(btn).toBeDisabled();
+  await expect(btn).toHaveAttribute('title', /Float render targets not supported/);
+  const sup = await page.evaluate(() => DJV.scenes.reaction.supports(DJV.engineInstance.renderer));
+  expect(sup.ok).toBe(false);
+});
+
+test('reaction: after 20 s of Demo audio the pattern is neither dead nor saturated', async ({ page }) => {
+  await open(page, 'reaction', 'dusk');
+  await page.evaluate(() => DJV.audio.start('demo'));
+  await settle(page, 20000);
+  const p = await probe(page);
+  const lo = Math.min(...p.lum), hi = Math.max(...p.lum), mid = (lo + hi) / 2;
+  const coverage = p.lum.filter((v) => v > mid).length / p.lum.length;
+  expect(coverage).toBeGreaterThan(0.03);
+  expect(coverage).toBeLessThan(0.7);
+  expect(page.errors).toEqual([]);
+});
+
+// Neural web: node count scales with the quality tier and stays within 2k-6k.
+test('neural: node count is within 2k-6k and larger at high than at low', async ({ page }) => {
+  const counts = {};
+  for (const q of ['low', 'high']) {
+    await page.goto(`/index.html?scene=neural&mode=dusk&quality=${q}`);
+    await page.waitForFunction((q) => window.DJV && DJV.engineInstance && DJV.engineInstance.getState().tier === q && DJV.engineInstance.getState().debug && DJV.engineInstance.getState().debug.nodes, q);
+    await page.waitForTimeout(300);
+    counts[q] = await page.evaluate(() => DJV.engineInstance.getState().debug.nodes);
+  }
+  expect(counts.low).toBeGreaterThanOrEqual(2000);
+  expect(counts.high).toBeLessThanOrEqual(6000);
+  expect(counts.low).toBeLessThan(counts.high);
+});
+
+// Neural web, after particles.js: an interaction "hand" (virtual, or the real mouse) with grab / repulse / push.
+test('neural: the real mouse becomes the hand, and goes back to the virtual hand when idle', async ({ page }) => {
+  await open(page, 'neural', 'dusk');
+  await page.waitForFunction(() => DJV.engineInstance.getState().debug && 'handReal' in DJV.engineInstance.getState().debug);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.handReal)).toBe(false);
+  await page.mouse.move(300, 200); await page.waitForTimeout(100); await page.mouse.move(640, 360);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.handReal)).toBe(true);
+  await page.waitForTimeout(4600);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.handReal)).toBe(false);
+});
+
+test('neural: strong beats push new nodes in at the hand, in fours', async ({ page }) => {
+  await open(page, 'neural', 'dusk');
+  await page.waitForFunction(() => DJV.engineInstance.getState().debug && 'pushes' in DJV.engineInstance.getState().debug);
+  const r = await page.evaluate(async () => {
+    const real = DJV.audio.sample; let n = 0;
+    // onset is held for ~15 frames: the flash limiter caps how fast a pulse can rise
+    DJV.audio.sample = (dt, sens) => { const o = real(dt, sens); n++; o.signals.onset = n % 90 < 15 ? 1 : 0; return o; };
+    const before = DJV.engineInstance.getState().debug.pushes;
+    await new Promise((res) => setTimeout(res, 4000));
+    DJV.audio.sample = real;
+    return { before, after: DJV.engineInstance.getState().debug.pushes, per: DJV.engineInstance.getState().debug.pushSize };
+  });
+  expect(r.after).toBeGreaterThan(r.before);
+  expect(r.per).toBe(4);
 });
