@@ -97,6 +97,56 @@ test('system share whose audio track ends switches to flow', async ({ page }) =>
   expect(r.after).toBe(true);
 });
 
+test('system share keeps its video track alive (stopping it can end the audio)', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const ac = new AudioContext();
+    const osc = ac.createOscillator(); const dest = ac.createMediaStreamDestination();
+    osc.connect(dest); osc.start();
+    const c = document.createElement('canvas'); c.width = c.height = 2; c.getContext('2d').fillRect(0, 0, 2, 2);
+    const video = c.captureStream(1).getVideoTracks()[0];
+    navigator.mediaDevices.getDisplayMedia = async () => new MediaStream([video, dest.stream.getAudioTracks()[0]]);
+    const res = await DJV.audio.start('system');
+    return { ok: res.ok, videoState: video.readyState };
+  });
+  expect(r.ok).toBe(true);
+  expect(r.videoState).toBe('live');
+});
+
+test('system share ends when the user clicks Stop sharing (video track ends)', async ({ page }) => {
+  const r = await page.evaluate(async (frames) => {
+    const run = eval(frames);
+    const ac = new AudioContext();
+    const osc = ac.createOscillator(); const dest = ac.createMediaStreamDestination();
+    osc.connect(dest); osc.start();
+    const c = document.createElement('canvas'); c.width = c.height = 2; c.getContext('2d').fillRect(0, 0, 2, 2);
+    const video = c.captureStream(1).getVideoTracks()[0];
+    navigator.mediaDevices.getDisplayMedia = async () => new MediaStream([video, dest.stream.getAudioTracks()[0]]);
+    await DJV.audio.start('system');
+    await run(300, () => {});
+    const before = DJV.audio.sample(1 / 60, 1).flowing;
+    video.dispatchEvent(new Event('ended'));
+    return { before, after: DJV.audio.sample(1 / 60, 1).flowing };
+  }, frames);
+  expect(r.before).toBe(false);
+  expect(r.after).toBe(true);
+});
+
+test('a silent system share explains what to check', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const ac = new AudioContext();
+    const dest = ac.createMediaStreamDestination(); // no source: pure silence
+    const c = document.createElement('canvas'); c.width = c.height = 2; c.getContext('2d').fillRect(0, 0, 2, 2);
+    navigator.mediaDevices.getDisplayMedia = async () => new MediaStream([...c.captureStream(1).getVideoTracks(), dest.stream.getAudioTracks()[0]]);
+    const msgs = [];
+    DJV.bus.on('audio:status', (s) => msgs.push(s));
+    await DJV.audio.start('system');
+    for (let i = 0; i < 100; i++) DJV.audio.sample(0.1, 1); // 10 s of simulated silence
+    return msgs.filter((m) => m.state === 'flowing').map((m) => m.message).join(' | ');
+  });
+  expect(r).toMatch(/Entire screen/);
+  expect(r).toMatch(/Share system audio/);
+});
+
 test('flow source needs no AudioContext', async ({ page }) => {
   const r = await page.evaluate(async () => {
     const Orig = window.AudioContext; window.__ac = 0;

@@ -6,7 +6,7 @@
 
   let ctx = null, analyser = null, freq = null, analyzer = null;
   let stream = null, sourceNode = null, demo = null;
-  let alive = false, shown = 'idle', time = 0;
+  let alive = false, shown = 'idle', time = 0, sourceKind = 'flow';
   let supervisor = newSupervisor();
 
   function newSupervisor() {
@@ -63,12 +63,22 @@
     sourceNode = ctx.createMediaStreamSource(s);
     sourceNode.connect(analyser); // analysed only; never routed to the speakers
     const track = s.getAudioTracks()[0];
-    track.addEventListener('ended', () => {
+    // Any track ending (including the video track, when the user clicks "Stop sharing") ends the stream.
+    s.getTracks().forEach((t) => t.addEventListener('ended', () => {
       alive = false;
       setStatus('flowing', 'Flow', 'Audio stream ended');
-    });
+    }));
+    if (ctx.state === 'suspended') ctx.resume();
     alive = true;
     setStatus('live', label || track.label || 'Audio input');
+  }
+
+  // Shown when a connected source stays silent, so the fix is obvious.
+  function silenceHint() {
+    if (sourceKind === 'system') {
+      return 'Connected but silent. In the share dialog choose Entire screen and tick Share system audio (a Window share has no audio, a Tab share only hears that tab), and make sure music is playing.';
+    }
+    return 'Nothing playing';
   }
 
   // Silent synthetic set: kick, hats and a pad, with a breakdown every 20 bars.
@@ -120,6 +130,7 @@
 
   async function start(kind, opts) {
     teardown();
+    sourceKind = kind;
     try {
       if (kind === 'flow') {
         setStatus('flowing', 'Flow only');
@@ -141,9 +152,11 @@
         makeContext();
         const s = await navigator.mediaDevices.getDisplayMedia({
           audio: Object.assign({}, NO_PROCESSING),
-          video: { width: 1, height: 1, frameRate: 1 },
+          video: { frameRate: 1 },
+          systemAudio: 'include',
         });
-        s.getVideoTracks().forEach((t) => t.stop()); // keep only the audio
+        // Keep the video track running (stopping it can end the shared audio); just stop it costing anything.
+        s.getVideoTracks().forEach((t) => { t.enabled = false; });
         if (s.getAudioTracks().length === 0) {
           s.getTracks().forEach((t) => t.stop());
           return fail('The share has no audio. Choose Entire screen (or a tab) and tick "Share system audio".');
@@ -183,7 +196,7 @@
     const signals = r.signals;
     signals.time = time; signals.dt = dt;
 
-    if (alive && r.flowing && shown === 'live') setStatus('flowing', 'Flow', 'No signal · flowing');
+    if (alive && r.flowing && shown === 'live') setStatus('flowing', 'Flow', silenceHint());
     else if (alive && !r.flowing && shown === 'flowing') setStatus('live', 'Audio');
     if (real) DJV.bus.emit('audio:level', Math.max(0, Math.min(1, (real.levelDb + 80) / 80)));
     return { signals, flowing: r.flowing, status: shown };
