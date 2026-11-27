@@ -56,3 +56,9 @@ test('defaults match the plan', () => {
     quality: 'auto', autopilot: true, source: 'none', sceneOptions: {},
   });
 });
+
+test('the neon and indigo-copper palettes are accepted, unknown ones dropped', () => {
+  assert.strictEqual(S.parseParams('?palette=neon').palette, 'neon');
+  assert.strictEqual(S.parseParams('?palette=indigo-copper').palette, 'indigo-copper');
+  assert.strictEqual(S.parseParams('?palette=vaporwave').palette, undefined);
+});

@@ -20,8 +20,10 @@ function hue(c) {
 }
 const warm = (h) => h === null || h >= 330 || h <= 65;
 
-test('palette ids are the five warm palettes', () => {
-  assert.deepStrictEqual(Array.from(P.IDS), ['ember', 'sunset', 'molten-gold', 'candle', 'hot-rose']);
+const WARM = ['ember', 'sunset', 'molten-gold', 'candle', 'hot-rose'];
+
+test('palette ids are the five warm palettes, then neon and indigo-copper', () => {
+  assert.deepStrictEqual(Array.from(P.IDS), [...WARM, 'neon', 'indigo-copper']);
 });
 
 test('every palette x mode has a 5-entry ramp inside [0,1]', () => {
@@ -50,10 +52,44 @@ test('additive blending is off only in lantern', () => {
   assert.strictEqual(look('ember', 'ember').additive, true);
 });
 
-test('every ramp colour and background is warm', () => {
-  for (const id of P.IDS) for (const m of MODES) {
+test('every ramp colour and background of the five original palettes is warm', () => {
+  for (const id of WARM) for (const m of MODES) {
     const l = look(m, id);
     for (const c of [...l.ramp, l.bg]) assert.ok(warm(hue(c)), `${id}/${m} hue ${hue(c)}`);
+  }
+});
+
+const sat = (c) => { const mx = Math.max(...c), mn = Math.min(...c); return mx === 0 ? 0 : (mx - mn) / mx; };
+const inHue = (c, lo, hi) => { const h = hue(c); return h !== null && h >= lo && h <= hi; };
+
+test('neon: dark to bright, electric violet, hot magenta and cyan, all fully saturated', () => {
+  const r = look('ember', 'neon').ramp;
+  for (let i = 1; i < 5; i++) assert.ok(lum(r[i]) > lum(r[i - 1]), `neon ramp luminance rises at ${i}`);
+  assert.ok(lum(r[0]) < 0.03, 'darkest stop is near black');
+  for (const i of [1, 2, 3]) assert.ok(sat(r[i]) >= 0.9, `neon stop ${i} saturation ${sat(r[i])}`);
+  assert.ok(inHue(r[1], 255, 290), 'electric violet');
+  assert.ok(inHue(r[2], 300, 335), 'hot magenta');
+  assert.ok(inHue(r[3], 170, 200), 'cyan');
+});
+
+test('neon in ember sits on black, and its lantern field stays bright', () => {
+  assert.deepStrictEqual(Array.from(look('ember', 'neon').bg), [0, 0, 0]);
+  assert.ok(lum(look('lantern', 'neon').bg) > 0.55);
+});
+
+test('indigo-copper follows the reference image: indigo, copper, peach, lilac, periwinkle', () => {
+  const r = look('ember', 'indigo-copper').ramp;
+  assert.ok(inHue(r[0], 230, 250) && lum(r[0]) < 0.05, 'deep indigo');
+  assert.ok(inHue(r[1], 8, 20), 'copper');
+  assert.ok(inHue(r[2], 20, 36) && lum(r[2]) > lum(r[1]), 'peach, lighter than the copper');
+  assert.ok(inHue(r[3], 275, 310), 'lilac');
+  assert.ok(inHue(r[4], 215, 232), 'periwinkle');
+});
+
+test('the cool palettes sit apart from the warm ones: both hold a blue or violet stop', () => {
+  for (const id of ['neon', 'indigo-copper']) {
+    const r = look('ember', id).ramp;
+    assert.ok(r.some((c) => inHue(c, 215, 300)), id + ' has a blue/violet stop');
   }
 });
 

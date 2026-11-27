@@ -13,6 +13,11 @@
     'molten-gold': ['#3d2400', '#a86a00', '#e0a000', '#ffcf3d', '#fff0b8'],
     'candle': ['#2a1a0e', '#5c3a1c', '#946030', '#c98f4f', '#f1cf9a'],
     'hot-rose': ['#3d0a1f', '#a31250', '#e8307f', '#ff6b7a', '#ffb199'],
+    // Opt-in cool palettes (never part of the Auto drift). Neon is a club set: electric violet, hot
+    // magenta and cyan on black. Indigo-copper is read off a reference fractal and is deliberately in
+    // reference order (indigo, copper, peach, lilac, periwinkle) rather than strictly dark to bright.
+    'neon': ['#14003a', '#7a14ff', '#ff10b0', '#00e5ff', '#d4fff4'],
+    'indigo-copper': ['#2c2a74', '#c44324', '#eaa878', '#bf92cf', '#7f9cf8'],
   };
   const IDS = Object.keys(RAMPS);
   const PARSED = {};

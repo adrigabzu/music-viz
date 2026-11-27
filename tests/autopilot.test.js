@@ -94,3 +94,7 @@ test('palette blend advances monotonically between rollovers, uses known palette
     last = b;
   }
 });
+
+test('the auto palette drift only ever offers the five warm palettes', () => {
+  assert.deepStrictEqual(Array.from(DJV.autopilot.PALETTES), ['ember', 'sunset', 'molten-gold', 'candle', 'hot-rose']);
+});

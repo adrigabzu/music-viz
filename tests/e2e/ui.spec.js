@@ -28,11 +28,11 @@ test('B cycles brightness modes dusk -> ember -> lantern -> dusk', async ({ page
   expect(seen).toEqual(['ember', 'lantern', 'dusk']);
 });
 
-test('P cycles palettes through auto and the five palettes', async ({ page }) => {
+test('P cycles palettes through auto, the five warm palettes, neon and indigo-copper', async ({ page }) => {
   await boot(page); await page.click('#start-flow');
   const seen = [];
-  for (let i = 0; i < 6; i++) { await page.keyboard.press('p'); seen.push((await settings(page)).palette); }
-  expect(seen).toEqual(['ember', 'sunset', 'molten-gold', 'candle', 'hot-rose', 'auto']);
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('p'); seen.push((await settings(page)).palette); }
+  expect(seen).toEqual(['ember', 'sunset', 'molten-gold', 'candle', 'hot-rose', 'neon', 'indigo-copper', 'auto']);
 });
 
 test('1-5 select scenes in registration order', async ({ page }) => {

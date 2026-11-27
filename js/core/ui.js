@@ -5,7 +5,7 @@
   const MODES = ['lantern', 'dusk', 'ember'];
   const MODE_LABEL = { lantern: 'Lantern', dusk: 'Dusk', ember: 'Ember' };
   const PALETTES = ['auto'].concat(DJV.palette.IDS);
-  const PALETTE_LABEL = { auto: 'Auto drift', ember: 'Ember', sunset: 'Sunset', 'molten-gold': 'Molten gold', candle: 'Candle', 'hot-rose': 'Hot rose' };
+  const PALETTE_LABEL = { auto: 'Auto drift', ember: 'Ember', sunset: 'Sunset', 'molten-gold': 'Molten gold', candle: 'Candle', 'hot-rose': 'Hot rose', neon: 'Neon club', 'indigo-copper': 'Indigo & copper' };
   const SLIDERS = [
     { id: 'sensitivity', label: 'Sensitivity', min: 0.25, max: 4, step: 0.05, group: 'audio' },
     { id: 'accent', label: 'Cool accent', min: 0, max: 1, step: 0.05, group: 'look' },
