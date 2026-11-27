@@ -1,0 +1,4 @@
+prompts/
+.superpowers/
+node_modules/
+tests/e2e/output/
