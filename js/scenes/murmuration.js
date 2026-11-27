@@ -64,7 +64,8 @@
     pg.boundingSphere = new T.Sphere(new T.Vector3(), 30); lg.boundingSphere = new T.Sphere(new T.Vector3(), 30);
     grid = DJV.spatialGrid.create(0.5);
     st = {
-      N, pos, vel, heat, lpos, lalpha, nb: [], t: 0, angle: 0, spreadCd: 0, scatter: 0,
+      N, pos, vel, heat, lpos, lalpha, nb: [], t: 0, angle: 0, spreadCd: 0, scatter: 0, frame: 0,
+      acc: new Float32Array(N * 3), partners: new Int32Array(N * MAXLINKS), pcount: new Uint8Array(N),
       roost: new T.Vector3(), hand: new T.Vector3(), handOn: false, n: N,
     };
     ctx.debug.boids = N; ctx.debug.spread = 0;
@@ -78,14 +79,18 @@
     scene.add(lines); scene.add(points);
   }
 
-  // One flock step. dt is clamped by the caller.
+  // One flock step. dt is clamped by the caller. The neighbour search is staggered: each boid refreshes its
+  // flocking accelerations and link partners every third frame (a third of the flock per frame); roost pull,
+  // scatter, the mouse and integration run for every boid every frame, and link endpoints and opacity are
+  // recomputed from current positions every frame, so nothing looks stale.
   function step(dt, s, o, k, radii) {
-    const { pos, vel, heat, nb } = st;
+    const { pos, vel, heat, nb, acc, partners, pcount } = st;
     const n = st.n;
     const cohesion = (o.cohesion === undefined ? 0.5 : o.cohesion) + 0.55 * Math.min(1.2, s.bass * k);   // bass tightens
     st.scatter += ((Math.min(1.2, s.treble * k)) - st.scatter) * Math.min(1, dt * 4);                      // treble scatters
     const linkR = o.linkRadius === undefined ? 0.3 : o.linkRadius;
     const R = Math.max(0.42, linkR);
+    const phase = st.frame % 3; st.frame++;
     grid.rebuild(pos, n);
     const vmax = 1.5 + 1.1 * s.energy, vmin = 0.55;
     // roost wanders on a Lissajous path; swell widens it
@@ -93,46 +98,60 @@
     st.roost.set(Math.sin(rt) * ROOST[0] * 0.55 * wide, Math.sin(rt * 1.31 + 1) * ROOST[1] * 0.5 * wide, Math.sin(rt * 0.77 + 2) * ROOST[2] * 0.5 * wide);
     const rx = st.roost.x, ry = st.roost.y, rz = st.roost.z;
     const hx = st.hand.x, hy = st.hand.y, hz = st.hand.z;
+    const r2link = linkR * linkR;
     let segs = 0, cx = 0, cy = 0, cz = 0;
 
     for (let i = 0; i < n; i++) {
       const i3 = i * 3;
       const px = pos[i3], py = pos[i3 + 1], pz = pos[i3 + 2];
-      const c = grid.neighbours(i, R, nb);
-      let ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, mx = 0, my = 0, mz = 0, m = 0;
-      let links = 0;
-      for (let q = 0; q < c; q++) {
-        const j = nb[q], j3 = j * 3;
-        const dx = pos[j3] - px, dy = pos[j3 + 1] - py, dz = pos[j3 + 2] - pz;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < 0.3 * 0.3 + 0.001) {           // perception radius
-          m++; ax += vel[j3]; ay += vel[j3 + 1]; az += vel[j3 + 2]; mx += dx; my += dy; mz += dz;
-          if (d2 < SEP * SEP && d2 > 1e-6) { const f = 1 / d2; sx -= dx * f * 0.02; sy -= dy * f * 0.02; sz -= dz * f * 0.02; }
+
+      if (i % 3 === phase) {                    // refresh this boid's neighbour-dependent accelerations and link partners
+        const c = grid.neighbours(i, R, nb);
+        let ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, mx = 0, my = 0, mz = 0, m = 0, links = 0;
+        for (let q = 0; q < c; q++) {
+          const j = nb[q], j3 = j * 3;
+          const dx = pos[j3] - px, dy = pos[j3 + 1] - py, dz = pos[j3 + 2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < 0.3 * 0.3 + 0.001) {         // perception radius
+            m++; ax += vel[j3]; ay += vel[j3 + 1]; az += vel[j3 + 2]; mx += dx; my += dy; mz += dz;
+            if (d2 < SEP * SEP && d2 > 1e-6) { const f = 1 / d2; sx -= dx * f * 0.02; sy -= dy * f * 0.02; sz -= dz * f * 0.02; }
+          }
+          if (j > i && links < MAXLINKS && d2 < r2link) partners[i * MAXLINKS + links++] = j;
         }
-        if (j > i && links < MAXLINKS && d2 < linkR * linkR) {     // draw: opacity falls with distance
-          const a = 1 - Math.sqrt(d2) / linkR, o6 = segs * 6;
-          st.lpos[o6] = px; st.lpos[o6 + 1] = py; st.lpos[o6 + 2] = pz;
-          st.lpos[o6 + 3] = pos[j3]; st.lpos[o6 + 4] = pos[j3 + 1]; st.lpos[o6 + 5] = pos[j3 + 2];
-          st.lalpha[segs * 2] = a; st.lalpha[segs * 2 + 1] = a;
-          segs++; links++;
+        pcount[i] = links;
+        let fx = sx * 30, fy = sy * 30, fz = sz * 30;    // per-second accelerations (the old terms divided by dt)
+        if (m > 0) {
+          const inv = 1 / m, ka = 0.9, kc = cohesion * 0.6;
+          fx += (ax * inv - vel[i3]) * ka + mx * inv * kc;
+          fy += (ay * inv - vel[i3 + 1]) * ka + my * inv * kc;
+          fz += (az * inv - vel[i3 + 2]) * ka + mz * inv * kc;
         }
+        acc[i3] = fx; acc[i3 + 1] = fy; acc[i3 + 2] = fz;
+        heat[i] += (Math.min(1, c / 22) - heat[i]) * 0.3;
       }
-      heat[i] += (Math.min(1, c / 22) - heat[i]) * Math.min(1, dt * 3);
-      let fx = sx, fy = sy, fz = sz;
-      if (m > 0) {
-        const inv = 1 / m;
-        fx += (ax * inv - vel[i3]) * 0.9 * dt * 10 * 0.1 + mx * inv * cohesion * 0.6 * dt;
-        fy += (ay * inv - vel[i3 + 1]) * 0.9 * dt * 10 * 0.1 + my * inv * cohesion * 0.6 * dt;
-        fz += (az * inv - vel[i3 + 2]) * 0.9 * dt * 10 * 0.1 + mz * inv * cohesion * 0.6 * dt;
+
+      // links to the stored partners, drawn from current positions: opacity falls with distance
+      for (let l = 0, pc = pcount[i]; l < pc; l++) {
+        const j = partners[i * MAXLINKS + l], j3 = j * 3;
+        if (j >= n) continue;
+        const dx = pos[j3] - px, dy = pos[j3 + 1] - py, dz = pos[j3 + 2] - pz, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= r2link) continue;
+        const a = 1 - Math.sqrt(d2) / linkR, o6 = segs * 6;
+        st.lpos[o6] = px; st.lpos[o6 + 1] = py; st.lpos[o6 + 2] = pz;
+        st.lpos[o6 + 3] = pos[j3]; st.lpos[o6 + 4] = pos[j3 + 1]; st.lpos[o6 + 5] = pos[j3 + 2];
+        st.lalpha[segs * 2] = a; st.lalpha[segs * 2 + 1] = a;
+        segs++;
       }
+
+      let fx = acc[i3] * dt, fy = acc[i3 + 1] * dt, fz = acc[i3 + 2] * dt;
       // pulled towards the roost, held inside the space
       fx += (rx - px) * 0.32 * dt; fy += (ry - py) * 0.32 * dt; fz += (rz - pz) * 0.32 * dt;
       const e = (px / radii[0]) ** 2 + (py / radii[1]) ** 2 + (pz / radii[2]) ** 2;
       if (e > 1) { const w = (e - 1) * 1.6 * dt; fx -= px * w; fy -= py * w; fz -= pz * w; }
       // treble scatters: a jitter plus a push away from the roost
       if (st.scatter > 0.05) {
-        const sc = st.scatter * dt * 3.2;
-        fx += (Math.random() - 0.5) * sc + (px - rx) * 0.12 * sc; fy += (Math.random() - 0.5) * sc + (py - ry) * 0.12 * sc; fz += (Math.random() - 0.5) * sc + (pz - rz) * 0.12 * sc;
+        const sc = st.scatter * dt * 4.5;
+        fx += (Math.random() - 0.5) * sc * 1.6 + (px - rx) * 0.4 * sc; fy += (Math.random() - 0.5) * sc * 1.6 + (py - ry) * 0.4 * sc; fz += (Math.random() - 0.5) * sc * 1.6 + (pz - rz) * 0.4 * sc;
       }
       // the mouse parts the flock
       if (st.handOn) {
