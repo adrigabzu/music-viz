@@ -3,6 +3,9 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Software GL in headless Chromium is slow with the heavier scenes; real GPUs are not.
+test.beforeEach(() => { test.slow(); });
+
 const SCENES = ['liquid', 'fluid'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');

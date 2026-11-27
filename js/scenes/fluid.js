@@ -101,12 +101,55 @@
       uniform sampler2D uL0, uL1, uL2;
       uniform vec2 uTexel;
       uniform vec3 uBg, uAccent; uniform vec3 uRamp[5];
-      uniform float uAccentAmt, uExposure, uAdditive, uTh, uShade, uGlow, uTime;
+      uniform float uAccentAmt, uExposure, uAdditive, uTh, uShade, uGlow, uTime, uPulse;
+      uniform vec2 uOff[3];
 
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+
+      vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 19.19)); }
+
+      // A full-screen sheet of oil at one pattern size: soft-edged patches of smoothly varying colour,
+      // each crossed by fine curved cell lines. Clear gaps let the sheets beneath show through.
+      struct Field { vec3 col; float a, edge, rim, halo; };
+      Field sheet(vec2 q, vec2 off, float scale, float seed, float cov, vec3 c0, vec3 c1) {
+        vec2 p = q * scale + off;
+        p += (vec2(vn(p * 0.8 + seed + uTime * 0.03), vn(p * 0.8 + seed + 7.1 - uTime * 0.025)) - 0.5) * (1.0 + 0.6 * uPulse);
+        float n = 0.55 * vn(p + seed) + 0.3 * vn(p * 2.1 + seed * 1.3 + 3.0) + 0.15 * vn(p * 4.3 + seed * 0.7);
+        float th = mix(0.62, 0.4, cov);
+        float w = max(fwidth(n), 0.002);
+        Field F;
+        F.a = smoothstep(th - w, th + w, n);
+        F.rim = F.a * (1.0 - smoothstep(th, th + 0.045, n));
+        F.halo = (1.0 - F.a) * smoothstep(th - 0.12, th, n);
+        F.col = mix(c0, c1, smoothstep(0.3, 0.7, vn(p * 0.5 + seed + 9.0)));
+        F.col = mix(F.col, uAccent, step(1.0 - uAccentAmt * 0.35, vn(p * 0.9 + seed + 20.0)) * 0.9);
+        // fine cell lines (Worley border), warped by the same flow
+        vec2 pc = p * 2.6, ip = floor(pc), fp = fract(pc);
+        float d1 = 8.0, d2 = 8.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(float(x), float(y));
+          vec2 o = 0.5 + 0.5 * sin(uTime * 0.25 + 6.2831 * h22(ip + g + seed));
+          float d = length(g + o - fp);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+        }
+        F.edge = 1.0 - smoothstep(0.0, 0.07, d2 - d1);
+        return F;
+      }
+      vec3 sheetAdd(vec3 c, Field F) {
+        vec3 body = pow(F.col, vec3(1.3)) * 0.72 * (1.0 - 0.2 * F.edge);
+        c += F.col * F.halo * 0.13 * uGlow;
+        c = mix(c, body, F.a * 0.72);
+        return c + mix(uRamp[4], uAccent, uAccentAmt * 0.5) * F.rim * (0.3 + 0.2 * uPulse);
+      }
+      vec3 sheetGlass(vec3 c, Field F) {
+        c *= mix(vec3(1.0), pow(F.col, vec3(1.1)) * 1.1, F.a * 0.55);
+        c *= 1.0 - 0.12 * F.edge * F.a;
+        c *= 1.0 - 0.07 * F.halo;
+        return c * (1.0 - 0.36 * F.rim);
       }
 
       struct Drop { vec3 hue; float a, rim, lit, halo, m; };
@@ -146,13 +189,14 @@
 
       void main() {
         Drop a = probe(uL0), b = probe(uL1), c2 = probe(uL2);
-        // The base oil: a slow, soft wash of colour so the field is never flat.
-        vec2 q = (vUv - 0.5) * vec2(uTexel.y / uTexel.x, 1.0) * 1.6;
-        float n = vn(q + vec2(uTime * 0.012, -uTime * 0.008)) * 0.65 + vn(q * 2.3 - uTime * 0.01) * 0.35;
-        vec3 wash = mix(uRamp[1], uRamp[3], smoothstep(0.25, 0.75, n));
+        // Three sheets of base oil at different cell sizes, each its own colours and direction.
+        vec2 q = (vUv - 0.5) * vec2(uTexel.y / uTexel.x, 1.0);
+        Field s0 = sheet(q, uOff[0], 0.8, 1.0, 0.44, mix(uRamp[0], uRamp[1], 0.7), uRamp[1]);
+        Field s1 = sheet(q, uOff[1], 1.6, 11.0, 0.4, uRamp[2], mix(uRamp[2], uRamp[3], 0.4));
+        Field s2 = sheet(q, uOff[2], 3.2, 23.0, 0.36, uRamp[3], mix(uRamp[3], uRamp[4], 0.5));
         vec3 c = uBg;
-        if (uAdditive > 0.5) c += wash * 0.2 * smoothstep(0.2, 0.8, n);
-        else c *= mix(vec3(1.0), wash * 1.5, 0.22 * smoothstep(0.2, 0.8, n));
+        if (uAdditive > 0.5) { c = sheetAdd(c, s0); c = sheetAdd(c, s1); c = sheetAdd(c, s2); }
+        else { c = sheetGlass(c, s0); c = sheetGlass(c, s1); c = sheetGlass(c, s2); }
         if (uAdditive > 0.5) { c = additive(c, a); c = additive(c, b); c = additive(c, c2); }
         else { c = glass(c, a); c = glass(c, b); c = glass(c, c2); }
         gl_FragColor = vec4(clamp(c * uExposure, 0.0, 1.0), 1.0);
@@ -409,7 +453,7 @@
           uBg: { value: new T.Vector3() }, uAccent: { value: new T.Vector3() },
           uRamp: { value: [0, 1, 2, 3, 4].map(() => new T.Vector3()) },
           uAccentAmt: { value: 0 }, uExposure: { value: 1 }, uAdditive: { value: 1 },
-          uTh: { value: 0.35 }, uShade: { value: 2.5 }, uGlow: { value: 1 }, uTime: { value: 0 },
+          uTh: { value: 0.35 }, uShade: { value: 2.5 }, uGlow: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 0 }, uOff: { value: [0, 1, 2].map(() => new T.Vector2()) },
         }),
       };
       tierName = TIERS[ctx.tier] ? ctx.tier : 'med';
@@ -419,6 +463,7 @@
       st = {
         t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, acc: [0.5, 0.5, 0.5],
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
+        off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
       };
     },
 
@@ -454,6 +499,16 @@
       u.uAdditive.value = look.additive ? 1 : 0;
       u.uGlow.value = look.mode === 'dusk' ? 0.8 : 1;
       u.uTime.value = st.t;
+      // The sheets slide along their layer's direction; larger cells travel slower on screen.
+      const lively = 0.6 + 0.9 * s.energy + 0.6 * s.swell;
+      const SCALE = [0.8, 1.6, 3.2], SPEED = [0.012, 0.022, 0.04];
+      for (let i = 0; i < LAYERS; i++) {
+        st.off[i][0] -= st.dir[i][0] * SPEED[i] * SCALE[i] * lively * h;
+        st.off[i][1] -= st.dir[i][1] * SPEED[i] * SCALE[i] * lively * h;
+        u.uOff.value[i].set(st.off[i][0], st.off[i][1]);
+      }
+      st.pulse += (Math.min(1, s.bass * k) - st.pulse) * Math.min(1, h * 6);
+      u.uPulse.value = st.pulse;
       u.uShade.value = 2.5 * (1 / rt.layers[0].texel.y) / 450; // lighting steady across dye resolutions
     },
 
