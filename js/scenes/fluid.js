@@ -461,7 +461,7 @@
       rt = null; buildTargets();
       queue = []; warmed = false;
       st = {
-        t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, acc: [0.5, 0.5, 0.5],
+        t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, pre: 0, acc: [0.5, 0.5, 0.5],
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
         off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
       };
@@ -481,10 +481,12 @@
       if (ctx.tier !== tierName && TIERS[ctx.tier]) { tierName = ctx.tier; buildTargets(); warmed = false; }
       const k = 0.4 + 1.2 * (s.reactivity === undefined ? 0.3 : s.reactivity);
       const h = Math.min(dt, 1 / 30);
-      if (!warmed) {                       // pre-roll so the first frame is not an empty field
-        warmed = true;
+      if (!warmed) { warmed = true; st.pre = 90; }
+      if (st.pre > 0) {                    // pre-roll so the first frames are not an empty field, a slice per frame
         const calmSig = { bass: 0.35, mid: 0.4, treble: 0.2, energy: 0.4, onset: 0, swell: 0.2, section: null };
-        for (let i = 0; i < 90; i++) { emit(1 / 30, calmSig, look, o, k); flushSplats(); step(1 / 30, o); }
+        const n = Math.min(st.pre, 15);
+        for (let i = 0; i < n; i++) { emit(1 / 30, calmSig, look, o, k); flushSplats(); step(1 / 30, o); }
+        st.pre -= n;
       }
       emit(h, s, look, o, k);
       flushSplats();

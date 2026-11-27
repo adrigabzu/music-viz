@@ -1,0 +1,44 @@
+# Manual checklist
+
+Things the headless test browser cannot check. Tick them off on the real laptop, projector and music rig. Anything that fails: note what you saw and tell me.
+
+## 1. System audio (the important one)
+
+- [ ] **Chrome, `file://` (double-click):** Share system audio → Entire screen → tick *Share system audio* → play music in Spotify/Rekordbox. The status shows "Live · System audio" and the level meter moves.
+- [ ] Same in **Edge**.
+- [ ] Same on **github.io** once it is published (deferred until you say so).
+- [ ] With **Rekordbox** playing, not only Spotify.
+- [ ] The share keeps working for a full set (an hour or more) without the audio dropping out. *(The app now keeps the share's video track alive instead of stopping it, because stopping it can end the audio in some Chrome builds; this is the point to confirm.)*
+- [ ] Clicking the browser's *Stop sharing* button switches the visuals to Flow and shows "Audio stream ended".
+- [ ] A *Window* share and a *Tab* share each give a clear message or a clear "connected but silent" hint, never a blank screen.
+
+## 2. Microphone and input device
+
+- [ ] Microphone permission: does Chrome remember it on `file://`, or ask on every start? (If it asks every time, use the local-server route in the README.)
+- [ ] **Input device** lists your DJ interface or the virtual cable (e.g. VB-Cable) by name and follows it.
+- [ ] Unplugging the device mid-set drops to Flow cleanly.
+
+## 3. Display and projector
+
+- [ ] **Send to projector** places the fullscreen page on the second display (it only appears where the browser supports it).
+- [ ] Fullscreen on the projector, cursor and panel hide after 3 seconds, and `H` brings the panel back.
+- [ ] The screen does not sleep during a long set.
+
+## 4. Real speed
+
+- [ ] Frame rate on your laptop and projector at Auto quality: smooth at about 50 fps or more? If not, which scene and which tier? (The numbers in `tests/e2e/output/perf*.json` come from software rendering and say nothing about your GPU.)
+- [ ] Reaction-diffusion and Oil layers on the laptop's own GPU: smooth, or greyed out with a reason?
+- [ ] Oil layer (`O`) at Medium and High.
+
+## 5. How it reads on the wall
+
+- [ ] **Lantern** really lights the room without glare; **Ember** stays dark with bright light; **Dusk** is comfortable for a long set.
+- [ ] Each palette reads warm on the real wall; the rare violet accent feels rare, not dominant (Accent slider).
+- [ ] Nothing flashes uncomfortably on a drop or at a beat. Flash limits are built in and tested, but judge it on the wall.
+- [ ] Neural web and Murmuration with the mouse: grab, repulse and parting the flock feel good (move the mouse over the page).
+
+## 6. Real music
+
+- [ ] Beats, drops and breakdowns drive the visuals sensibly for your genres; adjust **Sensitivity** and **Reactivity** and note good defaults.
+- [ ] **Autopilot** switches scenes at musically sensible moments and never changes the brightness mode.
+- [ ] Quiet breakdowns do **not** trigger Flow by mistake.

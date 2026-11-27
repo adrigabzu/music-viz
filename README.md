@@ -1,9 +1,111 @@
 # DJ Visuals
 
-Audio-reactive warm visuals for DJ sets. Work in progress; see `plan.md`.
+Warm, audio-reactive visuals for DJ sets, made to be projected onto a wall. It listens to your computer's audio (for example Rekordbox or Spotify) or a microphone or audio input, and draws one of six scenes that move with the music. No installation and no build step: it is plain HTML and JavaScript with three.js included in `vendor/`.
 
-Run: open `index.html` (double-click). If audio permissions misbehave on `file://`, serve it instead:
+## Run it
 
-    python3 -m http.server 8000
+1. **Double-click `index.html`** (Chrome or Edge). This works offline.
+2. If the browser misbehaves with audio permissions on a `file://` page, serve the folder instead and open <http://localhost:8000>:
 
-then open http://localhost:8000. Hosting on github.io is deferred until the owner approves a push.
+       python3 -m http.server 8000
+
+3. **github.io hosting is deferred.** Nothing has been published; it happens only when the owner says so.
+
+Chrome and Edge are the supported browsers. Firefox and Safari cannot capture system audio (use *Input device* there).
+
+## Start screen: pick where the sound comes from
+
+| Button | What it does |
+|---|---|
+| **Share system audio** | Captures what the computer is playing (Rekordbox, Spotify, a browser tab...). |
+| **Input device** | Uses a microphone, an audio interface, or a virtual cable such as VB-Cable. |
+| **Flow only** | No audio at all: the visuals drift on their own rhythm. |
+| **Demo** | A silent synthetic set (kick, hats, pad, a breakdown), to try the scenes without any music. |
+
+If the sound stops, the stream ends, or there is silence for more than 4 seconds, the visuals switch to **Flow** by themselves and the panel shows "No signal · flowing". They crossfade back when audio returns.
+
+### System audio: how to share it properly
+
+In the browser's share dialog choose **Entire screen** and tick **Share system audio**.
+
+- A *Window* share has no audio at all.
+- A *Tab* share only hears that one browser tab, not a desktop app such as Spotify or Rekordbox.
+- If the share is connected but silent, the panel says so and repeats this.
+
+### Rekordbox and virtual cables
+
+Two routes work:
+
+- **Share system audio** with Rekordbox playing through your normal output. Simplest.
+- **Input device** when you want the visuals to follow a specific feed: send Rekordbox's output (or your mixer's) to a virtual cable such as VB-Cable, and pick that cable under *Input device*. A DJ audio interface or a mic shows up the same way.
+
+The visuals only *analyse* the audio; they never play it back, so there is no echo or double sound.
+
+## Scenes
+
+| Key | Scene | What you see |
+|---|---|---|
+| `1` | **Liquid light show** | Oil-and-water blobs with cell borders and an iridescent rim. |
+| `2` | **Oil layers** | Three oil sheets of different pattern sizes and colours drifting in different directions, with oil drops on top; a fluid solver stirs it. |
+| `3` | **Kaleidoscopic bloom** | A mirrored, warped petal field. The mirror count changes only on a drop, breakdown or build. |
+| `4` | **Reaction-diffusion** | A Turing pattern (spots, stripes, coral) that drifts between regimes; bass seeds new growth. Needs float render targets (greyed out if missing). |
+| `5` | **Neural web** | A growing network of nodes and links with travelling pulses. After particles.js, a "hand" works it: *grab* (mids draw lines to it), *repulse* (a beat shoves nodes away), *bubble* (treble swells nearby nodes), *push* (a strong beat births four nodes). Your mouse is the hand while you move it; otherwise it wanders by itself. |
+| `6` | **Murmuration graph** | A 3D flock whose neighbours are linked by lines that fade with distance. Bass tightens it, treble scatters it, and the mouse parts it. |
+
+The **Oil layer** (`O`) is an optional post effect over any scene (refraction plus a warm thin-film sheen). It needs Medium or High quality.
+
+## Controls
+
+The control panel is hidden in fullscreen and wakes when you move the mouse. Cursor and panel hide after 3 seconds of no movement.
+
+| Key | Action |
+|---|---|
+| `1`-`6` | Select scene (`7`-`9` are free for future scenes) |
+| `B` | Brightness mode: **Lantern** (bright, lights the room), **Dusk**, **Ember** (dark with bright light) |
+| `P` | Palette: Auto, Ember, Sunset, Molten gold, Candle, Hot rose |
+| `A` | Autopilot on/off |
+| `O` | Oil layer on/off |
+| `↑` / `↓` | Master brightness |
+| `F` | Fullscreen |
+| `H` | Show or hide the panel |
+
+Sliders: **Sensitivity** (how strongly it hears the music), **Speed** (how fast things change), **Reactivity**, **Accent** (how often the rare deep-violet accent appears), **Master brightness**, **Oil intensity**. **Scene options** holds a few controls per scene. **Quality** is Auto, Low, Medium or High; Auto keeps about 50 fps by lowering the render scale and switching tier.
+
+**Autopilot** (on by default) changes scene only at a drop, breakdown or build, never sooner than 90 seconds after the last change and never later than 240, with a 6-8 second crossfade. It never changes the brightness mode, and touching any control pauses it for 3 minutes. Picking a scene yourself cuts straight to it.
+
+**Send to projector** appears where the browser supports multi-screen placement.
+
+## Flash safety
+
+Built in, not a setting: at most 3 luminance flashes a second, no full-screen white flash, a cap on how hard and how fast beat pulses can rise, and a limiter on the final exposure. `tests/e2e/flash.spec.js` samples every scene in every mode through a synthetic drop to check it.
+
+## URL parameters
+
+Settings are remembered in the browser; URL parameters override them for that visit, e.g. `index.html?scene=fluid&mode=ember&palette=sunset&quality=high`.
+
+`scene` (`liquid`, `fluid`, `kaleido`, `reaction`, `neural`, `murmuration`), `mode`, `palette`, `quality`, `oil` (`0`/`1`), `autopilot` (`0`/`1`), `sensitivity`, `speed`, `reactivity`, `accent`, `brightness`, `oilIntensity`. Invalid values are ignored.
+
+## Tests (development only)
+
+The site itself has no build and no dependencies. For development:
+
+    node --test "tests/*.test.js"          # unit tests (Node 20+)
+    cd tests/e2e && npm install && npx playwright install chromium    # once
+    cd tests/e2e && node run.js                                       # headless-browser tests (Playwright)
+
+Headless runs use software rendering, so they check behaviour and look, not real speed. Frame-rate numbers they write (`tests/e2e/output/`) are indicative only. What cannot be checked there is in `MANUAL_CHECKLIST.md`.
+
+## Layout
+
+    index.html        the page
+    css/panel.css     the control panel and start overlay
+    js/core/          settings, audio capture and analysis, flow mode, palette, safety limiter, quality governor,
+                      engine (renderer, transitions, oil), autopilot, spatial grid, UI
+    js/scenes/        the six scenes
+    js/post/oil.js    the oil layer
+    vendor/           three.js r160 (MIT) and its licence
+    plan.md           the approved design
+
+## Credits
+
+three.js r160 (MIT). The *Oil layers* flow solver follows the structure of Pavel Dobryakov's WebGL-Fluid-Simulation (MIT), written from scratch for this project. The network and flock scenes borrow ideas (distance-faded links, grab/repulse/bubble/push, random size and opacity, mixed shapes) from Vincent Garreau's particles.js; no code was copied.

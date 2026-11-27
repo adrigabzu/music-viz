@@ -65,8 +65,8 @@
       vec2 e = uTexel * 1.2;
       vec2 g = vec2(B(vUv + vec2(e.x, 0.0)) - B(vUv - vec2(e.x, 0.0)), B(vUv + vec2(0.0, e.y)) - B(vUv - vec2(0.0, e.y))) * 5.0;
       float lit = dot(normalize(vec3(-g, 1.0)), normalize(vec3(-0.4, 0.5, 0.75)));
-      float m = smoothstep(0.06, 0.3, b);
-      float rim = smoothstep(0.02, 0.12, b) * (1.0 - smoothstep(0.12, 0.3, b));
+      float m = smoothstep(0.1, 0.32, b);
+      float rim = smoothstep(0.05, 0.14, b) * (1.0 - smoothstep(0.14, 0.32, b));
       float hue = clamp(0.3 + 0.3 * sin(vUv.x * 2.6 + uTime * 0.06) * cos(vUv.y * 2.2 - uTime * 0.05) + b * 0.25, 0.0, 0.78);
       vec3 col = rampAt(hue);
       col = mix(col, uAccent, uAccentAmt * smoothstep(0.55, 0.9, b * 2.0));
@@ -168,7 +168,7 @@
           uBass: { value: 0 }, uEnergy: { value: 0 }, uTime: { value: 0 },
         },
       });
-      st = { t: 0, f: REGIMES[0][0], k: REGIMES[0][1], acc: 0, seedCd: 0, idle: 0, needsInit: true };
+      st = { t: 0, f: REGIMES[0][0], k: REGIMES[0][1], acc: 0, seedCd: 0, idle: 0, needsInit: true, pre: 0 };
       rtA = rtB = null;
       allocate(ctx);
     },
@@ -201,7 +201,12 @@
         st.needsInit = false;
         // Fresh field, then a long pre-roll so the first frame already has structure.
         simMat.uniforms.uNoise.value = 1; step([]); simMat.uniforms.uNoise.value = 0;
-        for (let i = 0; i < 450; i++) step([]);
+        st.pre = 450;
+      }
+      if (st.pre > 0) {                  // the rest of the pre-roll, a slice per frame so no single frame stalls
+        const n = Math.min(st.pre, 50);
+        for (let i = 0; i < n; i++) step([]);
+        st.pre -= n;
       }
 
       // Bass seeds new growth; a quiet trickle keeps the field alive in silence.
