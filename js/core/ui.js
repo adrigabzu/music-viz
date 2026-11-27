@@ -109,7 +109,7 @@
 
     // ---------- settings plumbing ----------
     function apply(patch) {
-      DJV.bus.emit('ui:touch');
+      if (Object.keys(patch).some((k) => k !== 'autopilot')) DJV.bus.emit('ui:touch');   // toggling the autopilot is not a touch
       engine.setSettings(patch);
     }
 

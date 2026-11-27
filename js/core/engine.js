@@ -12,6 +12,8 @@
 
     const governor = DJV.governor.create({ targetFps: 50 });
     const limiter = DJV.safety.createLimiter();
+    const autopilot = DJV.autopilot.create({ minDwell: 90, maxDwell: 240, pauseSec: 180 });
+    DJV.bus.on('ui:touch', () => autopilot.touch());   // any control touch pauses the autopilot
     let settings = Object.assign({}, initialSettings);
     governor.setTier(settings.quality);
 
@@ -207,6 +209,12 @@
       look.exposure = limiter.exposure(look.exposure, dt);
       lastLook = look;
 
+      // Autopilot: scene switches (only on section events, or at max dwell) and the auto-palette drift.
+      const offered = DJV.sceneOrder.filter((id) => { const d = DJV.scenes[id]; return d && (!d.supports || d.supports(renderer).ok); });
+      const ap = autopilot.update(dt, signals.section, offered, active.id, !!settings.autopilot && !transition, settings.speed);
+      autoPalette = ap.paletteBlend;
+      if (ap.switchTo) setScene(ap.switchTo);
+
       pointer.active = now - pointer.at < 4000;
       const sync = (c) => { c.size.w = size.w; c.size.h = size.h; c.tier = tier; c.params = params; c.pointer = pointer; };
       sync(ctx); if (outgoing) sync(outgoing.ctx);
@@ -257,6 +265,7 @@
 
     const api = {
       renderer, setScene, setSettings,
+      touchAutopilot() { autopilot.touch(); },
       setAutoPalette(from, to, t) { autoPalette = { from, to, t }; },
       getState: () => ({
         sceneId: active && active.id, renderScale, tier, fps: fpsEma, flowing: lastFlowing,
