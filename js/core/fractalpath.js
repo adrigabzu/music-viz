@@ -9,9 +9,9 @@
   // nothing goes below 3e-4 (a pixel then still spans several float steps).
   const POIS = [
     { id: 'seahorse', cx: -0.743643887037151, cy: 0.13182590420533, minScale: 6e-4 },
-    { id: 'double-spiral', cx: -0.10109636384562, cy: 0.95628651080914, minScale: 6e-4 },
-    { id: 'mini-brot', cx: -1.7548776662466927, cy: 0, minScale: 1.2e-3 },
-    { id: 'spiral-tail', cx: -0.7746806106269039, cy: -0.1374168856037867, minScale: 8e-4 },
+    { id: 'seahorse-spiral', cx: -0.77568377, cy: 0.13646737, minScale: 5e-4 },
+    { id: 'mini-brot', cx: -1.7548776662466927, cy: 0, minScale: 1.2e-2 },
+    { id: 'dendrite', cx: 0.001643721971153, cy: 0.822467633298876, minScale: 5e-4 },
     { id: 'valley', cx: -0.745428, cy: 0.113009, minScale: 4e-4 },
   ];
 

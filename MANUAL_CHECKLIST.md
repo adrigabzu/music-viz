@@ -29,11 +29,14 @@ Things the headless test browser cannot check. Tick them off on the real laptop,
 - [ ] Frame rate on your laptop and projector at Auto quality: smooth at about 50 fps or more? If not, which scene and which tier? (The numbers in `tests/e2e/output/perf*.json` come from software rendering and say nothing about your GPU.)
 - [ ] Reaction-diffusion and Oil layers on the laptop's own GPU: smooth, or greyed out with a reason?
 - [ ] Oil layer (`O`) at Medium and High.
+- [ ] **Mandelbrot zoom** at full size: smooth at Auto, and deep zooms stay crisp (the zoom stops at about 4e-4 because single-precision GPU maths blocks up below that; if you see blocky pixels at the deepest point, tell me which point).
+- [ ] Mandelbrot on a slow GPU: the render scale drops rather than the frame rate; check Detail 0.5 helps.
 
 ## 5. How it reads on the wall
 
 - [ ] **Lantern** really lights the room without glare; **Ember** stays dark with bright light; **Dusk** is comfortable for a long set.
-- [ ] Each palette reads warm on the real wall; the rare violet accent feels rare, not dominant (Accent slider).
+- [ ] **Neon club** and **Indigo & copper** on the real wall, in each brightness mode: does neon feel like a club, and do the indigo and periwinkle read as blue rather than going muddy on your projector? Lantern with Neon is the one to judge.
+- [ ] Each of the five warm palettes reads warm on the real wall; the rare violet accent feels rare, not dominant (Accent slider).
 - [ ] Nothing flashes uncomfortably on a drop or at a beat. Flash limits are built in and tested, but judge it on the wall.
 - [ ] Neural web and Murmuration with the mouse: grab, repulse and parting the flock feel good (move the mouse over the page).
 

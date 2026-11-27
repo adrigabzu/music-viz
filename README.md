@@ -1,6 +1,6 @@
 # DJ Visuals
 
-Warm, audio-reactive visuals for DJ sets, made to be projected onto a wall. It listens to your computer's audio (for example Rekordbox or Spotify) or a microphone or audio input, and draws one of six scenes that move with the music. No installation and no build step: it is plain HTML and JavaScript with three.js included in `vendor/`.
+Warm, audio-reactive visuals for DJ sets, made to be projected onto a wall. It listens to your computer's audio (for example Rekordbox or Spotify) or a microphone or audio input, and draws one of seven scenes that move with the music. No installation and no build step: it is plain HTML and JavaScript with three.js included in `vendor/`.
 
 ## Run it
 
@@ -51,6 +51,7 @@ The visuals only *analyse* the audio; they never play it back, so there is no ec
 | `4` | **Reaction-diffusion** | A Turing pattern (spots, stripes, coral) that drifts between regimes; bass seeds new growth. Needs float render targets (greyed out if missing). |
 | `5` | **Neural web** | A growing network of nodes and links with travelling pulses. After particles.js, a "hand" works it: *grab* (mids draw lines to it), *repulse* (a beat shoves nodes away), *bubble* (treble swells nearby nodes), *push* (a strong beat births four nodes). Your mouse is the hand while you move it; otherwise it wanders by itself. |
 | `6` | **Murmuration graph** | A 3D flock whose neighbours are linked by lines that fade with distance. Bass tightens it, treble scatters it, and the mouse parts it. |
+| `7` | **Mandelbrot zoom** | An endless dive into the Mandelbrot set: smooth colour, inked filaments, and a slow turn of the view. It zooms toward one of five spirals and valleys, comes back out, and picks another. Beats thump the zoom forward, a drop or breakdown pushes it (and, when deep, turns it around), and the colours flow through the palette on their own. Options: *Zoom speed* (0 holds still), *Colour flow*, *Detail*. |
 
 The **Oil layer** (`O`) is an optional post effect over any scene (refraction plus a warm thin-film sheen). It needs Medium or High quality.
 
@@ -60,16 +61,16 @@ The control panel is hidden in fullscreen and wakes when you move the mouse. Cur
 
 | Key | Action |
 |---|---|
-| `1`-`6` | Select scene (`7`-`9` are free for future scenes) |
+| `1`-`7` | Select scene (`8`-`9` are free for future scenes) |
 | `B` | Brightness mode: **Lantern** (bright, lights the room), **Dusk**, **Ember** (dark with bright light) |
-| `P` | Palette: Auto, Ember, Sunset, Molten gold, Candle, Hot rose |
+| `P` | Palette: Auto, Ember, Sunset, Molten gold, Candle, Hot rose, **Neon club** (electric violet, hot magenta, cyan), **Indigo & copper** (indigo, copper, peach, lilac, periwinkle) |
 | `A` | Autopilot on/off |
 | `O` | Oil layer on/off |
 | `↑` / `↓` | Master brightness |
 | `F` | Fullscreen |
 | `H` | Show or hide the panel |
 
-Sliders: **Sensitivity** (how strongly it hears the music), **Speed** (how fast things change), **Reactivity**, **Accent** (how often the rare deep-violet accent appears), **Master brightness**, **Oil intensity**. **Scene options** holds a few controls per scene. **Quality** is Auto, Low, Medium or High; Auto keeps about 50 fps by lowering the render scale and switching tier.
+The **Auto** palette drifts only between the five warm palettes; Neon club and Indigo & copper are chosen by hand (they work in every scene, and best in the Mandelbrot one). Sliders: **Sensitivity** (how strongly it hears the music), **Speed** (how fast things change), **Reactivity**, **Accent** (how often the rare deep-violet accent appears), **Master brightness**, **Oil intensity**. **Scene options** holds a few controls per scene. **Quality** is Auto, Low, Medium or High; Auto keeps about 50 fps by lowering the render scale and switching tier.
 
 **Autopilot** (on by default) changes scene only at a drop, breakdown or build, never sooner than 90 seconds after the last change and never later than 240, with a 6-8 second crossfade. It never changes the brightness mode, and touching any control pauses it for 3 minutes. Picking a scene yourself cuts straight to it.
 
@@ -83,7 +84,7 @@ Built in, not a setting: at most 3 luminance flashes a second, no full-screen wh
 
 Settings are remembered in the browser; URL parameters override them for that visit, e.g. `index.html?scene=fluid&mode=ember&palette=sunset&quality=high`.
 
-`scene` (`liquid`, `fluid`, `kaleido`, `reaction`, `neural`, `murmuration`), `mode`, `palette`, `quality`, `oil` (`0`/`1`), `autopilot` (`0`/`1`), `sensitivity`, `speed`, `reactivity`, `accent`, `brightness`, `oilIntensity`. Invalid values are ignored.
+`scene` (`liquid`, `fluid`, `kaleido`, `reaction`, `neural`, `murmuration`, `mandelbrot`), `mode`, `palette` (`auto`, `ember`, `sunset`, `molten-gold`, `candle`, `hot-rose`, `neon`, `indigo-copper`), `quality`, `oil` (`0`/`1`), `autopilot` (`0`/`1`), `sensitivity`, `speed`, `reactivity`, `accent`, `brightness`, `oilIntensity`. Invalid values are ignored.
 
 ## Tests (development only)
 
@@ -100,7 +101,7 @@ Headless runs use software rendering, so they check behaviour and look, not real
     index.html        the page
     css/panel.css     the control panel and start overlay
     js/core/          settings, audio capture and analysis, flow mode, palette, safety limiter, quality governor,
-                      engine (renderer, transitions, oil), autopilot, spatial grid, UI
+                      engine (renderer, transitions, oil), autopilot, spatial grid, fractal camera path, UI
     js/scenes/        the six scenes
     js/post/oil.js    the oil layer
     vendor/           three.js r160 (MIT) and its licence

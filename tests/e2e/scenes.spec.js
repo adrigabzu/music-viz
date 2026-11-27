@@ -6,7 +6,7 @@ const path = require('node:path');
 // Software GL in headless Chromium is slow with the heavier scenes; real GPUs are not.
 test.beforeEach(() => { test.slow(); });
 
-const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration'];
+const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');
 const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
@@ -253,4 +253,92 @@ test('absurd saved scene options are clamped to the control ranges', async ({ pa
     await page.waitForFunction((f) => __eng.getState().frames > f + 10, f, { timeout: 30000 });
   }
   expect(page.errors).toEqual([]);
+});
+
+
+// ---- Mandelbrot ----------------------------------------------------------------------------------------
+const hueOf = ([r, g, b]) => {
+  const R = r / 255, G = g / 255, B = b / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+  if (d === 0) return { h: 0, s: 0, v: mx };
+  const h = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: d / mx, v: mx };
+};
+const GRID = []; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) GRID.push([(x + 0.5) / 24, (y + 0.5) / 14]);
+const onMandelbrot = async (page) => expect(await page.evaluate(() => DJV.engineInstance.getState().sceneId), 'the mandelbrot scene is the one running').toBe('mandelbrot');
+async function shareOfHue(page, lo, hi) {
+  await onMandelbrot(page);
+  const samples = (await page.evaluate((pts) => DJV.engineInstance.probe({ points: pts }), GRID)).samples;
+  const px = samples.map(hueOf).filter((c) => c.s > 0.45 && c.v > 0.15);
+  return px.filter((c) => c.h >= lo && c.h <= hi).length / samples.length;
+}
+
+test('mandelbrot: it zooms in under Demo audio and reports depth, detail and its point of interest', async ({ page }) => {
+  await open(page, 'mandelbrot', 'dusk');
+  await page.evaluate(() => DJV.audio.start('demo'));
+  await settle(page, 2500);
+  await onMandelbrot(page);
+  const a = await page.evaluate(() => ({ ...DJV.engineInstance.getState().debug }));
+  await settle(page, 4000);
+  const b = await page.evaluate(() => ({ ...DJV.engineInstance.getState().debug }));
+  expect(a.scale, 'debug.scale present').toBeGreaterThan(0);
+  expect(b.scale, 'the view got deeper').toBeLessThan(a.scale);
+  expect(b.depth).toBeGreaterThanOrEqual(0); expect(b.depth).toBeLessThanOrEqual(1);
+  expect(['seahorse', 'seahorse-spiral', 'mini-brot', 'dendrite', 'valley']).toContain(b.poi);
+  expect(b.iterations).toBeGreaterThanOrEqual(48);
+  expect(page.errors).toEqual([]);
+});
+
+test('mandelbrot: the iteration count is capped per quality tier (a slow GPU is never asked for deep detail)', async ({ page }) => {
+  await open(page, 'mandelbrot', 'dusk');
+  const caps = {};
+  await onMandelbrot(page);
+  for (const tier of ['low', 'med', 'high']) {
+    await page.evaluate((tier) => DJV.engineInstance.setSettings({ quality: tier, sceneOptions: { mandelbrot: { detail: 1.5 } } }), tier);
+    await settle(page, 1500);
+    caps[tier] = await page.evaluate(() => DJV.engineInstance.getState().debug.iterationCap);
+  }
+  expect(caps.low).toBeLessThan(caps.med);
+  expect(caps.med).toBeLessThan(caps.high);
+  expect(caps.high).toBeLessThanOrEqual(420);
+});
+
+// Colour flow 0 pins the colour phase, so the share of each hue does not depend on when the shot is taken.
+test('mandelbrot / neon: violet, magenta and cyan are all there (the wide view keeps magenta and cyan to the rim of the set), nothing warm sneaks in', async ({ page }) => {
+  await open(page, 'mandelbrot', 'ember');
+  await page.evaluate(() => { DJV.engineInstance.setSettings({ palette: 'neon', quality: 'low', sceneOptions: { mandelbrot: { flow: 0 } } }); DJV.audio.start('demo'); });
+  await settle(page, 3000);
+  const violet = await shareOfHue(page, 255, 290), magenta = await shareOfHue(page, 290, 340), cyan = await shareOfHue(page, 165, 205), warm = await shareOfHue(page, 20, 70);
+  expect(violet, 'violet share').toBeGreaterThan(0.08);
+  expect(magenta, 'magenta share').toBeGreaterThan(0.025);
+  expect(cyan, 'cyan share').toBeGreaterThan(0.025);
+  expect(warm, 'warm share').toBeLessThan(0.03);
+});
+
+test('mandelbrot / indigo-copper: blue and copper-orange both fill the picture', async ({ page }) => {
+  await open(page, 'mandelbrot', 'ember');
+  await page.evaluate(() => { DJV.engineInstance.setSettings({ palette: 'indigo-copper', quality: 'low', sceneOptions: { mandelbrot: { flow: 0 } } }); DJV.audio.start('demo'); });
+  await settle(page, 3000);
+  const blue = await shareOfHue(page, 205, 262), orange = await shareOfHue(page, 5, 40);
+  expect(blue, 'blue share').toBeGreaterThan(0.05);
+  expect(orange, 'orange share').toBeGreaterThan(0.05);
+});
+
+test('mandelbrot: the Zoom speed option 0 holds the view still', async ({ page }) => {
+  await open(page, 'mandelbrot', 'dusk');
+  await page.evaluate(() => { DJV.engineInstance.setSettings({ quality: 'low', sceneOptions: { mandelbrot: { zoom: 0 } } }); DJV.audio.start('demo'); });
+  await onMandelbrot(page);
+  // Software GL renders only a frame or so per second, so wait in frames: first let the zoom already in
+  // progress settle (its velocity eases out over ~1 s of scene time), then compare.
+  const frames = () => page.evaluate(() => DJV.engineInstance.getState().frames);
+  const f0 = await frames();
+  await page.waitForFunction((f) => DJV.engineInstance.getState().frames > f + 40, f0, { timeout: 90000 });
+  const a = await page.evaluate(() => DJV.engineInstance.getState().debug.scale);
+  expect(a).toBeGreaterThan(0);
+  await settle(page, 4000);                     // fast machines: frames alone cover little scene time
+  const a2 = await page.evaluate(() => DJV.engineInstance.getState().debug.scale);
+  const f1 = await frames();
+  await page.waitForFunction((f) => DJV.engineInstance.getState().frames > f + 15, f1, { timeout: 90000 });
+  expect(a2).toBeGreaterThan(0);
+  const b = await page.evaluate(() => DJV.engineInstance.getState().debug.scale);
+  expect(Math.abs(Math.log(b / a2)), 'scale drift after settling').toBeLessThan(1e-4);
 });

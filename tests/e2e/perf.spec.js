@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration'];
+const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot'];
 const FILE = path.join(__dirname, 'output', 'perf1080.json');
 
 test.use({ viewport: { width: 1920, height: 1080 } });

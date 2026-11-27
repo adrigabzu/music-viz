@@ -20,6 +20,7 @@
     liquid: '<circle cx="9" cy="10" r="5.5"/><circle cx="16" cy="14" r="4"/>',
     fluid: '<path d="M4 14c3-6 7-6 8-1s5 4 8-3"/><path d="M4 19c3-5 7-5 8-1s5 3 8-2"/>',
     reaction: '<circle cx="6" cy="6" r="2.2"/><circle cx="15" cy="5" r="1.4"/><circle cx="10" cy="13" r="2.6"/><circle cx="19" cy="14" r="2"/><circle cx="6" cy="19" r="1.4"/>',
+    mandelbrot: '<path d="M14 12c0-3.6-2-6-5-6S4 9 4 12s2 6 5 6 5-2.4 5-6z"/><circle cx="17.4" cy="12" r="2.4"/><circle cx="21" cy="12" r="1"/>',
     kaleido: '<path d="M12 12 12 3M12 12l7.8-4.5M12 12l7.8 4.5M12 12v9M12 12l-7.8 4.5M12 12 4.2 7.5"/><circle cx="12" cy="12" r="2"/>',
   };
   const FALLBACK_MARK = '<circle cx="12" cy="12" r="7"/>';

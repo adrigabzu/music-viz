@@ -129,3 +129,11 @@ test('the same random seed gives the same journey', () => {
   const b = run(make(9), 600).map((v) => v.poi + ':' + v.scale.toFixed(9));
   assert.deepStrictEqual(a, b);
 });
+
+test('zoom 0 holds the view still once the motion in progress has eased out', () => {
+  const path = make();
+  run(path, 5);
+  run(path, 8, quiet, { zoom: 0 });
+  const a = run(path, 6, { ...quiet, onset: 1, energy: 1 }, { zoom: 0 });
+  assert.ok(Math.abs(Math.log(a[0].scale / a[a.length - 1].scale)) < 1e-4, 'scale moved');
+});
