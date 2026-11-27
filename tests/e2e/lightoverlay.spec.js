@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const path = require('node:path');
 
-// A flat fake scene makes the frame deterministic, so any difference comes from the oil layer alone.
+// A flat fake scene makes the frame deterministic, so any difference comes from the liquid light overlay alone.
 async function boot(page, quality, extra = {}) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
@@ -16,40 +16,40 @@ const settle = (page, ms = 700) => page.waitForTimeout(ms);
 const lum = async (page) => (await page.evaluate(() => __eng.probe({}))).lum;
 const meanAbs = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
 
-test('at tier high, turning oil on changes the frame', async ({ page }) => {
+test('at tier high, turning the liquid light overlay on changes the frame', async ({ page }) => {
   await boot(page, 'high');
-  await page.evaluate(() => __eng.setSettings({ oil: false })); await settle(page);
+  await page.evaluate(() => __eng.setSettings({ liquidLight: false })); await settle(page);
   const off = await lum(page);
-  await page.evaluate(() => __eng.setSettings({ oil: true, oilIntensity: 0.8 })); await settle(page);
+  await page.evaluate(() => __eng.setSettings({ liquidLight: true, liquidLightIntensity: 0.8 })); await settle(page);
   const on = await lum(page);
   expect(meanAbs(off, on)).toBeGreaterThan(0.01);
   expect(page.errors).toEqual([]);
 });
 
-test('at tier low, oil has no effect and the panel shows it disabled', async ({ page }) => {
+test('at tier low, the overlay has no effect and the panel shows it disabled', async ({ page }) => {
   await boot(page, 'low');
-  await page.evaluate(() => __eng.setSettings({ oil: false })); await settle(page);
+  await page.evaluate(() => __eng.setSettings({ liquidLight: false })); await settle(page);
   const off = await lum(page);
-  await page.evaluate(() => __eng.setSettings({ oil: true, oilIntensity: 1 })); await settle(page);
+  await page.evaluate(() => __eng.setSettings({ liquidLight: true, liquidLightIntensity: 1 })); await settle(page);
   const on = await lum(page);
   expect(meanAbs(off, on)).toBeLessThan(0.001);
-  await expect(page.locator('#ctl-oil')).toBeDisabled();
-  await expect(page.locator('#ctl-oilIntensity')).toBeDisabled();
+  await expect(page.locator('#ctl-liquidLight')).toBeDisabled();
+  await expect(page.locator('#ctl-liquidLightIntensity')).toBeDisabled();
 });
 
-test('with intensity 0 the frame equals the oil-off frame', async ({ page }) => {
+test('with intensity 0 the frame equals the overlay-off frame', async ({ page }) => {
   await boot(page, 'high');
-  await page.evaluate(() => __eng.setSettings({ oil: false })); await settle(page);
+  await page.evaluate(() => __eng.setSettings({ liquidLight: false })); await settle(page);
   const off = await lum(page);
-  await page.evaluate(() => __eng.setSettings({ oil: true, oilIntensity: 0 })); await settle(page);
+  await page.evaluate(() => __eng.setSettings({ liquidLight: true, liquidLightIntensity: 0 })); await settle(page);
   const zero = await lum(page);
   expect(meanAbs(off, zero)).toBeLessThan(0.002);
 });
 
-test('oil keeps the palette warm: the most saturated pixels stay in the warm hue range when accent is 0', async ({ page }) => {
+test('the overlay keeps the palette warm: the most saturated pixels stay in the warm hue range when accent is 0', async ({ page }) => {
   for (const mode of ['dusk', 'lantern', 'ember']) {
     await boot(page, 'high', { accent: 0, mode });
-    await page.evaluate(() => __eng.setSettings({ oil: true, oilIntensity: 1 })); await settle(page, 900);
+    await page.evaluate(() => __eng.setSettings({ liquidLight: true, liquidLightIntensity: 1 })); await settle(page, 900);
     const pts = []; for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) pts.push([(x + 0.5) / 20, (y + 0.5) / 12]);
     const samples = (await page.evaluate((pts) => __eng.probe({ points: pts }), pts)).samples;
     const hsv = samples.map(([r, g, b]) => {

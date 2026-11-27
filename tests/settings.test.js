@@ -51,8 +51,8 @@ test('save then load round-trips a changed setting', () => {
 
 test('defaults match the plan', () => {
   assert.deepStrictEqual(plain(S.defaults), {
-    scene: 'liquid', mode: 'dusk', palette: 'auto', sensitivity: 1, speed: 1,
-    reactivity: 0.3, accent: 0.15, brightness: 1, oil: false, oilIntensity: 0.5,
+    scene: 'lava', mode: 'dusk', palette: 'auto', sensitivity: 1, speed: 1,
+    reactivity: 0.3, accent: 0.15, brightness: 1, liquidLight: false, liquidLightIntensity: 0.5,
     quality: 'auto', autopilot: true, source: 'none', sceneOptions: {},
   });
 });
@@ -61,4 +61,48 @@ test('the neon and indigo-copper palettes are accepted, unknown ones dropped', (
   assert.strictEqual(S.parseParams('?palette=neon').palette, 'neon');
   assert.strictEqual(S.parseParams('?palette=indigo-copper').palette, 'indigo-copper');
   assert.strictEqual(S.parseParams('?palette=vaporwave').palette, undefined);
+});
+
+// ---- the oil -> liquid light rename: saved settings and old links must keep working ----
+test('legacy scene ids map to the new ones: fluid is liquidlight, liquid is lava', () => {
+  assert.strictEqual(S.sanitize({ scene: 'fluid' }).scene, 'liquidlight');
+  assert.strictEqual(S.sanitize({ scene: 'liquid' }).scene, 'lava');
+  assert.strictEqual(S.sanitize({ scene: 'liquidlight' }).scene, 'liquidlight');
+  assert.strictEqual(S.parseParams('?scene=fluid').scene, 'liquidlight');
+});
+
+test('legacy oil settings become the liquid light settings; the new names win when both are present', () => {
+  const a = S.sanitize({ oil: true, oilIntensity: 0.8 });
+  assert.strictEqual(a.liquidLight, true);
+  assert.strictEqual(a.liquidLightIntensity, 0.8);
+  assert.ok(!('oil' in a) && !('oilIntensity' in a));
+  const b = S.sanitize({ oil: true, liquidLight: false, oilIntensity: 0.9, liquidLightIntensity: 0.2 });
+  assert.strictEqual(b.liquidLight, false);
+  assert.strictEqual(b.liquidLightIntensity, 0.2);
+  assert.strictEqual(S.parseParams('?oil=1&oilIntensity=0.7').liquidLight, true);
+  assert.strictEqual(S.parseParams('?liquidLight=1&liquidLightIntensity=0.7').liquidLightIntensity, 0.7);
+});
+
+test('saved per-scene options follow the renamed scenes', () => {
+  const o = S.sanitize({ sceneOptions: { fluid: { swirl: 0.9 }, liquid: { x: 1 }, kaleido: { range: 0.2 } } }).sceneOptions;
+  assert.deepStrictEqual(plain(o), { liquidlight: { swirl: 0.9 }, lava: { x: 1 }, kaleido: { range: 0.2 } });
+  const both = S.sanitize({ sceneOptions: { fluid: { swirl: 0.9, flow: 0.1 }, liquidlight: { swirl: 0.3 } } }).sceneOptions;
+  assert.deepStrictEqual(plain(both), { liquidlight: { swirl: 0.3, flow: 0.1 } });
+});
+
+test('a settings blob saved before the rename loads with the new names', () => {
+  const storage = { getItem: () => JSON.stringify({ scene: 'fluid', oil: true, oilIntensity: 0.6, palette: 'sunset', sceneOptions: { fluid: { flow: 0.2 } } }), setItem() {} };
+  const s = S.load(storage, '');
+  assert.strictEqual(s.scene, 'liquidlight');
+  assert.strictEqual(s.liquidLight, true);
+  assert.strictEqual(s.liquidLightIntensity, 0.6);
+  assert.strictEqual(s.palette, 'sunset');
+  assert.deepStrictEqual(plain(s.sceneOptions), { liquidlight: { flow: 0.2 } });
+  assert.ok(!('oil' in s) && !('oilIntensity' in s));
+});
+
+test('the defaults carry the new names only', () => {
+  assert.ok(!('oil' in S.defaults) && !('oilIntensity' in S.defaults));
+  assert.strictEqual(S.defaults.scene, 'lava');
+  assert.deepStrictEqual(Array.from(S.SETS.scene), ['lava', 'liquidlight', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot']);
 });

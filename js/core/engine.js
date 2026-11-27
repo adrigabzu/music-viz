@@ -22,7 +22,7 @@
     let size = { w: 0, h: 0 };
     let active = null, ctx = null;
     let outgoing = null, transition = null, rtA = null, rtB = null;
-    let oil = null, oilRT = null, oilTime = 0;
+    let overlay = null, overlayRT = null, overlayTime = 0;
     const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
     // Fullscreen composite used by transitions: mixes two scene textures and optionally a palette glow.
@@ -203,7 +203,7 @@
       const rawMs = now - lastNow; lastNow = now;
       const dt = clamp(rawMs / 1000, 0, 0.1);
       const gov = governor.update(Math.min(rawMs, 100), { transitioning: !!transition });
-      if (gov.tier !== tier) { tier = gov.tier; params = governor.params(tier); DJV.bus.emit('engine:tier', { tier, oilAllowed: !!params.oilAllowed }); }
+      if (gov.tier !== tier) { tier = gov.tier; params = governor.params(tier); DJV.bus.emit('engine:tier', { tier, liquidLightAllowed: !!params.liquidLightAllowed }); }
       renderScale = gov.renderScale;
       fpsEma += (1000 / Math.max(rawMs, 1) - fpsEma) * 0.05;
       applySize();
@@ -233,17 +233,17 @@
       sync(ctx); if (outgoing) sync(outgoing.ctx);
       const sdt = dt * settings.speed;
 
-      // Oil layer: the scene goes to an offscreen target, then through the oil pass to the canvas.
-      const useOil = !!settings.oil && !!params.oilAllowed;
-      if (useOil) {
-        if (!oilRT || oilRT.width !== size.w || oilRT.height !== size.h) {
-          if (oilRT) oilRT.dispose();
-          oilRT = new THREE.WebGLRenderTarget(size.w, size.h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
+      // Liquid light overlay: the scene goes to an offscreen target, then through the overlay pass to the canvas.
+      const useOverlay = !!settings.liquidLight && !!params.liquidLightAllowed;
+      if (useOverlay) {
+        if (!overlayRT || overlayRT.width !== size.w || overlayRT.height !== size.h) {
+          if (overlayRT) overlayRT.dispose();
+          overlayRT = new THREE.WebGLRenderTarget(size.w, size.h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
         }
-        if (!oil) oil = DJV.oil.create(THREE, renderer);
-        oilTime += dt;
-      } else if (oilRT) { oilRT.dispose(); oilRT = null; }
-      const out = useOil ? oilRT : null;
+        if (!overlay) overlay = DJV.lightOverlay.create(THREE, renderer);
+        overlayTime += dt;
+      } else if (overlayRT) { overlayRT.dispose(); overlayRT = null; }
+      const out = useOverlay ? overlayRT : null;
 
       if (transition) {
         transition.t += dt;
@@ -270,7 +270,7 @@
         renderer.setRenderTarget(out);
         renderer.render(blendScene, blendCam);
       }
-      if (useOil) oil.render(oilRT.texture, null, look, (settings.oilIntensity === undefined ? 0.5 : settings.oilIntensity) * (0.8 + 0.2 * signals.energy), oilTime);
+      if (useOverlay) overlay.render(overlayRT.texture, null, look, (settings.liquidLightIntensity === undefined ? 0.5 : settings.liquidLightIntensity) * (0.8 + 0.2 * signals.energy), overlayTime);
       frames++;
       drawProbes();
     }

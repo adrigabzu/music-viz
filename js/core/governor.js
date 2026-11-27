@@ -4,9 +4,9 @@
 
   const TIERS = ['low', 'med', 'high'];
   const PARAMS = {
-    low: { maxPixels: 960 * 540, particleScale: 0.34, gridSize: 512, oilAllowed: false, transitionMode: 'glow' },
-    med: { maxPixels: 1920 * 1080, particleScale: 0.67, gridSize: 768, oilAllowed: true, transitionMode: 'crossfade' },
-    high: { maxPixels: 3840 * 2160, particleScale: 1, gridSize: 1024, oilAllowed: true, transitionMode: 'crossfade' },
+    low: { maxPixels: 960 * 540, particleScale: 0.34, gridSize: 512, liquidLightAllowed: false, transitionMode: 'glow' },
+    med: { maxPixels: 1920 * 1080, particleScale: 0.67, gridSize: 768, liquidLightAllowed: true, transitionMode: 'crossfade' },
+    high: { maxPixels: 3840 * 2160, particleScale: 1, gridSize: 1024, liquidLightAllowed: true, transitionMode: 'crossfade' },
   };
   const HYSTERESIS_MS = 3000;
   const HEADROOM_MS = 8000;

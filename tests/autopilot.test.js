@@ -3,14 +3,14 @@ const assert = require('node:assert');
 const { loadDJV } = require('./helpers/load');
 
 const DJV = loadDJV(['js/core/namespace.js', 'js/core/autopilot.js']);
-const IDS = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration'];
+const IDS = ['lava', 'liquidlight', 'kaleido', 'reaction', 'neural', 'murmuration'];
 
 function seeded(seed) { let s = seed; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
 const make = () => DJV.autopilot.create({ minDwell: 90, maxDwell: 240, pauseSec: 180, rng: seeded(5) });
 // Advances `seconds` in 1 s steps with `section` given each step; returns the first switch time or null.
 function run(ap, seconds, section, opts = {}) {
   for (let t = 1; t <= seconds; t++) {
-    const r = ap.update(1, typeof section === 'function' ? section(t) : section, opts.ids || IDS, opts.current || 'liquid', opts.enabled !== false, opts.speed || 1);
+    const r = ap.update(1, typeof section === 'function' ? section(t) : section, opts.ids || IDS, opts.current || 'lava', opts.enabled !== false, opts.speed || 1);
     if (r.switchTo) return { t, id: r.switchTo };
   }
   return null;
@@ -43,7 +43,7 @@ test('switchTo is never the current scene and is always one of the offered ids',
 });
 
 test('with nothing else to switch to it never switches', () => {
-  assert.strictEqual(run(make(), 400, 'drop', { ids: ['liquid'], current: 'liquid' }), null);
+  assert.strictEqual(run(make(), 400, 'drop', { ids: ['lava'], current: 'lava' }), null);
 });
 
 test('touch() suppresses switching for 180 s and then it resumes', () => {
@@ -83,7 +83,7 @@ test('palette blend advances monotonically between rollovers, uses known palette
   const ap = make();
   let last = null;
   for (let i = 0; i < 400; i++) {
-    const r = ap.update(1, null, IDS, 'liquid', true, 1);
+    const r = ap.update(1, null, IDS, 'lava', true, 1);
     const b = r.paletteBlend;
     assert.ok(!('mode' in r) && !('mode' in b));
     assert.ok(b.t >= 0 && b.t <= 1);

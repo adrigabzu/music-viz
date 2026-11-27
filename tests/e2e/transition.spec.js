@@ -79,7 +79,7 @@ test('duration 0 switches immediately and a same-scene request does nothing', as
   expect(await page.evaluate(() => __eng.getState().transitioning)).toBe(false);
 });
 
-test('real scenes (neural, kaleido, fluid, murmuration) transition without errors and render something', async ({ page }) => {
+test('real scenes (neural, kaleido, liquidlight, murmuration) transition without errors and render something', async ({ page }) => {
   test.setTimeout(120000);
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
@@ -87,7 +87,7 @@ test('real scenes (neural, kaleido, fluid, murmuration) transition without error
   await page.goto('/index.html?scene=neural&mode=dusk');
   await page.waitForFunction(() => window.DJV && DJV.engineInstance && DJV.engineInstance.getState().frames > 5);
   await page.evaluate(() => { document.getElementById('start').hidden = true; });
-  for (const id of ['kaleido', 'fluid', 'murmuration', 'neural']) {
+  for (const id of ['kaleido', 'liquidlight', 'murmuration', 'neural']) {
     await page.evaluate((id) => DJV.engineInstance.setScene(id, { duration: 1.5 }), id);
     await page.waitForTimeout(800);
     const mid = await page.evaluate(() => DJV.engineInstance.probe({}));

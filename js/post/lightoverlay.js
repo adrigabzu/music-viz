@@ -2,7 +2,7 @@
   'use strict';
   const DJV = root.DJV;
 
-  // Oil post layer: runs over any scene. A slow flow field refracts the picture a little, and a thin-film
+  // Liquid light overlay: runs over any scene. A slow flow field refracts the picture a little, and a thin-film
   // sheen moves across it. The sheen is built from the palette ramp (never a rainbow), so it stays warm;
   // the deep-violet accent appears only through the Accent slider. Intensity 0 is an exact pass-through.
   const VERT = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -52,7 +52,7 @@
     mesh.frustumCulled = false; scene.add(mesh);
 
     return {
-      // Draws inputTexture through the oil effect into target (null = the canvas).
+      // Draws inputTexture through the liquid light overlay into target (null = the canvas).
       render(inputTexture, target, look, intensity, time) {
         const u = mat.uniforms;
         u.tIn.value = inputTexture;
@@ -69,5 +69,5 @@
     };
   }
 
-  DJV.oil = { create };
+  DJV.lightOverlay = { create };
 })(globalThis);

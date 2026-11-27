@@ -5,7 +5,7 @@
     void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
   `;
 
-  // Oil-and-water light show: metaball blobs in a domain-warped flow, with cell borders,
+  // Lava lamp: oil-and-water metaball blobs in a domain-warped flow, with cell borders,
   // an iridescent rim, and two lighting models (additive glow vs. translucent glass on a backlight).
   const FRAG = `
     precision highp float;
@@ -118,8 +118,8 @@
   let scene, camera, mesh, mat, time = 0;
 
   DJV.registerScene({
-    id: 'liquid',
-    name: 'Liquid light show',
+    id: 'lava',
+    name: 'Lava lamp',
     controls: [
       { id: 'cellScale', label: 'Cell scale', min: 0.5, max: 2, default: 1 },
       { id: 'viscosity', label: 'Viscosity', min: 0, max: 1, default: 0.5 },

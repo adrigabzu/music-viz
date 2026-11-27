@@ -6,7 +6,7 @@ const path = require('node:path');
 // Software GL in headless Chromium is slow with the heavier scenes; real GPUs are not.
 test.beforeEach(() => { test.slow(); });
 
-const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot'];
+const SCENES = ['lava', 'liquidlight', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot'];
 const MODES = ['lantern', 'dusk', 'ember'];
 const OUT = path.join(__dirname, 'output');
 const LIMITS = { lantern: [0.45, 1], dusk: [0.03, 0.35], ember: [0, 0.3] };
@@ -76,9 +76,9 @@ for (const scene of SCENES) {
   });
 }
 
-// Fluid-specific: the music must visibly drive it (beats burst new dye; silence stays calmer).
-test('fluid: a beat-heavy demo puts more light on screen than flow-only silence', async ({ page }) => {
-  await open(page, 'fluid', 'ember');
+// Liquid-light-specific: the music must visibly drive it (beats burst new dye; silence stays calmer).
+test('liquidlight: a beat-heavy demo puts more light on screen than flow-only silence', async ({ page }) => {
+  await open(page, 'liquidlight', 'ember');
   await page.evaluate(() => DJV.audio.start('flow'));
   await settle(page, 3500);
   const flowOnly = await probe(page);
@@ -90,13 +90,13 @@ test('fluid: a beat-heavy demo puts more light on screen than flow-only silence'
   expect(page.errors).toEqual([]);
 });
 
-test('fluid: is selectable with the 2 hotkey and exposes its controls', async ({ page }) => {
-  await page.goto('/index.html?scene=liquid&mode=dusk');
+test('liquidlight: is selectable with the 2 hotkey and exposes its controls', async ({ page }) => {
+  await page.goto('/index.html?scene=lava&mode=dusk');
   await page.waitForFunction(() => window.DJV && DJV.engineInstance);
   await page.evaluate(() => { document.getElementById('start').hidden = true; });
   await page.keyboard.press('2');
-  await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'fluid');
-  const ids = await page.evaluate(() => DJV.scenes.fluid.controls.map((c) => c.id));
+  await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'liquidlight');
+  const ids = await page.evaluate(() => DJV.scenes.liquidlight.controls.map((c) => c.id));
   expect(ids).toEqual(['swirl', 'fade', 'flow']);
 });
 
@@ -137,7 +137,7 @@ test('reaction: without float render targets the scene is disabled in the panel 
     const orig = WebGL2RenderingContext.prototype.getExtension;
     WebGL2RenderingContext.prototype.getExtension = function (n) { return /EXT_color_buffer/.test(n) ? null : orig.call(this, n); };
   });
-  await page.goto('/index.html?scene=liquid&mode=dusk');
+  await page.goto('/index.html?scene=lava&mode=dusk');
   await page.waitForFunction(() => window.DJV && DJV.engineInstance);
   const btn = page.locator('[data-scene="reaction"]');
   await expect(btn).toBeDisabled();

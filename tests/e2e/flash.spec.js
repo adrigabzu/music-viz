@@ -3,7 +3,7 @@
 // that no 1 s window has more than 3 reversals of amplitude > 0.1 and no frame-to-frame jump exceeds 0.25.
 const { test, expect } = require('@playwright/test');
 
-const SCENES = ['liquid', 'fluid', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot'];
+const SCENES = ['lava', 'liquidlight', 'kaleido', 'reaction', 'neural', 'murmuration', 'mandelbrot'];
 const MODES = ['lantern', 'dusk', 'ember'];
 
 // Software GL renders the heavy scenes at about 1 fps and every luminance read waits for the whole GPU queue, so

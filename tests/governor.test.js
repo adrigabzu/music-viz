@@ -51,9 +51,9 @@ test('pinned tiers expose their parameters and keep render scale at 1', () => {
   assert.strictEqual(r.renderScale, 1);
   const low = g.params('low'), med = g.params('med'), high = g.params('high');
   assert.strictEqual(low.maxPixels, 960 * 540);
-  assert.strictEqual(low.oilAllowed, false);
+  assert.strictEqual(low.liquidLightAllowed, false);
   assert.strictEqual(low.transitionMode, 'glow');
-  assert.ok(med.maxPixels <= 1920 * 1080 && med.oilAllowed && med.transitionMode === 'crossfade');
+  assert.ok(med.maxPixels <= 1920 * 1080 && med.liquidLightAllowed && med.transitionMode === 'crossfade');
   assert.ok(high.maxPixels <= 3840 * 2160 && high.maxPixels > med.maxPixels);
   assert.ok(low.particleScale < med.particleScale && med.particleScale < high.particleScale);
   assert.ok(low.gridSize === 512 && high.gridSize === 1024);

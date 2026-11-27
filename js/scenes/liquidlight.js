@@ -1,12 +1,12 @@
 (function () {
   'use strict';
 
-  // Oil layers: three sheets of oil drops, each drifting its own way over a shared, swirling flow.
+  // Liquid light: three sheets of liquid drops, each drifting its own way over a shared, swirling flow.
   // The flow is a real Navier-Stokes solver (curl/vorticity, pressure projection, semi-Lagrangian
   // advection) in the manner of Pavel Dobryakov's WebGL fluid simulation (MIT). Each layer's dye is
-  // thresholded into crisp drops with a dark rim, then composited like real oil on a projector:
+  // thresholded into crisp drops with a dark rim, then composited like the liquids of a liquid light show:
   // as translucent glass on the backlight (lantern) or as luminous drops on a dark field.
-  // The music is the hand that drops the oil: bass makes big slow drops, mids medium ones, treble
+  // The music is the hand that drops the liquid: bass makes big slow drops, mids medium ones, treble
   // fine specks; beats pop clusters; drops fire a ring; breakdowns calm everything.
 
   const MAXS = 24;     // splats batched into one pass
@@ -44,7 +44,7 @@
         vec2 v = texture2D(uVelocity, vUv).xy * uScale + uDrift;
         vec2 coord = vUv - dt * v * texelSize;
         vec4 src = texture2D(uSource, coord);
-        // Oil entering from off-screen is empty, not a smear of whatever sits on the edge.
+        // Liquid entering from off-screen is empty, not a smear of whatever sits on the edge.
         if (uEmptyOutside > 0.5 && (coord.x < 0.0 || coord.x > 1.0 || coord.y < 0.0 || coord.y > 1.0)) src = vec4(0.0);
         gl_FragColor = src / (1.0 + dissipation * dt);
       }`,
@@ -112,7 +112,7 @@
 
       vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 19.19)); }
 
-      // A full-screen sheet of oil at one pattern size: soft-edged patches of smoothly varying colour,
+      // A full-screen sheet of liquid at one pattern size: soft-edged patches of smoothly varying colour,
       // each crossed by fine curved cell lines. Clear gaps let the sheets beneath show through.
       struct Field { vec3 col; float a, edge, rim, halo; };
       Field sheet(vec2 q, vec2 off, float scale, float seed, float cov, vec3 c0, vec3 c1) {
@@ -189,7 +189,7 @@
 
       void main() {
         Drop a = probe(uL0), b = probe(uL1), c2 = probe(uL2);
-        // Three sheets of base oil at different cell sizes, each its own colours and direction.
+        // Three sheets of base liquid at different cell sizes, each its own colours and direction.
         vec2 q = (vUv - 0.5) * vec2(uTexel.y / uTexel.x, 1.0);
         Field s0 = sheet(q, uOff[0], 0.8, 1.0, 0.44, mix(uRamp[0], uRamp[1], 0.7), uRamp[1]);
         Field s1 = sheet(q, uOff[1], 1.6, 11.0, 0.4, uRamp[2], mix(uRamp[2], uRamp[3], 0.4));
@@ -320,7 +320,7 @@
     push(layer, x, y, rnd(-1, 1) * 40, rnd(-1, 1) * 40, pick(look, layer), rnd(1.4, 2.0), rnd(L.radius[0] * 0.5, L.radius[1] * 1.5) * (0.6 + 0.4 * s));
   }
 
-  // ---------- the hand that drops the oil ----------
+  // ---------- the hand that drops the liquid ----------
   function emit(dt, s, look, o, k) {
     const flow = o.flow === undefined ? 0.6 : o.flow;
     const calmF = 1 - 0.7 * st.calm;
@@ -421,8 +421,8 @@
   const sizeAspect = (w, h) => Math.max(0.3, Math.min(4, w / Math.max(1, h)));
 
   DJV.registerScene({
-    id: 'fluid',
-    name: 'Oil layers',
+    id: 'liquidlight',
+    name: 'Liquid light',
     controls: [
       { id: 'swirl', label: 'Swirl', min: 0, max: 1, default: 0.4 },
       { id: 'fade', label: 'Fade', min: 0, max: 1, default: 0.3 },

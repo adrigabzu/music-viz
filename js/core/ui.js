@@ -10,15 +10,15 @@
     { id: 'sensitivity', label: 'Sensitivity', min: 0.25, max: 4, step: 0.05, group: 'audio' },
     { id: 'accent', label: 'Cool accent', min: 0, max: 1, step: 0.05, group: 'look' },
     { id: 'brightness', label: 'Master brightness', min: 0.2, max: 1.5, step: 0.05, group: 'look' },
-    { id: 'oilIntensity', label: 'Oil intensity', min: 0, max: 1, step: 0.05, group: 'look' },
+    { id: 'liquidLightIntensity', label: 'Liquid light intensity', min: 0, max: 1, step: 0.05, group: 'look' },
     { id: 'speed', label: 'Speed', min: 0.25, max: 3, step: 0.05, group: 'motion' },
     { id: 'reactivity', label: 'Reactivity', min: 0, max: 1, step: 0.05, group: 'motion' },
   ];
   const MARKS = {
     neural: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="11" cy="18" r="2"/><path d="M7 6.6 17 7.6M6.2 7.8 10 16M17.6 9.6 12.4 16.6"/>',
     murmuration: '<circle cx="4" cy="14" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="14" cy="13" r="1.2"/><circle cx="19" cy="7" r="1.2"/><circle cx="12" cy="19" r="1.2"/><path d="M4 14 9 9 14 13 19 7M14 13 12 19"/>',
-    liquid: '<circle cx="9" cy="10" r="5.5"/><circle cx="16" cy="14" r="4"/>',
-    fluid: '<path d="M4 14c3-6 7-6 8-1s5 4 8-3"/><path d="M4 19c3-5 7-5 8-1s5 3 8-2"/>',
+    lava: '<circle cx="9" cy="10" r="5.5"/><circle cx="16" cy="14" r="4"/>',
+    liquidlight: '<path d="M4 14c3-6 7-6 8-1s5 4 8-3"/><path d="M4 19c3-5 7-5 8-1s5 3 8-2"/>',
     reaction: '<circle cx="6" cy="6" r="2.2"/><circle cx="15" cy="5" r="1.4"/><circle cx="10" cy="13" r="2.6"/><circle cx="19" cy="14" r="2"/><circle cx="6" cy="19" r="1.4"/>',
     mandelbrot: '<path d="M14 12c0-3.6-2-6-5-6S4 9 4 12s2 6 5 6 5-2.4 5-6z"/><circle cx="17.4" cy="12" r="2.4"/><circle cx="21" cy="12" r="1"/>',
     kaleido: '<path d="M12 12 12 3M12 12l7.8-4.5M12 12l7.8 4.5M12 12v9M12 12l-7.8 4.5M12 12 4.2 7.5"/><circle cx="12" cy="12" r="2"/>',
@@ -26,7 +26,7 @@
   const FALLBACK_MARK = '<circle cx="12" cy="12" r="7"/>';
   const KEYS = [
     ['1 – 9', 'Select scene'], ['B', 'Brightness mode'], ['P', 'Palette'], ['A', 'Autopilot'],
-    ['O', 'Oil layer'], ['↑ ↓', 'Master brightness'], ['F', 'Fullscreen'], ['H', 'Show or hide panel'],
+    ['L', 'Liquid light overlay'], ['↑ ↓', 'Master brightness'], ['F', 'Fullscreen'], ['H', 'Show or hide panel'],
   ];
 
   const $ = (sel, el) => (el || document).querySelector(sel);
@@ -70,8 +70,8 @@
         <label class="field"><span>Palette</span><select id="ctl-palette">${PALETTES.map((p) => `<option value="${p}">${PALETTE_LABEL[p]}</option>`).join('')}</select></label>
         ${sliderHtml(SLIDERS[1], 'id="ctl-accent"')}
         ${sliderHtml(SLIDERS[2], 'id="ctl-brightness"')}
-        <label class="check"><input type="checkbox" id="ctl-oil"><span>Oil layer</span></label>
-        ${sliderHtml(SLIDERS[3], 'id="ctl-oilIntensity"')}
+        <label class="check"><input type="checkbox" id="ctl-liquidLight"><span>Liquid light overlay</span></label>
+        ${sliderHtml(SLIDERS[3], 'id="ctl-liquidLightIntensity"')}
       </section>
       <section aria-labelledby="h-motion"><h2 id="h-motion">Motion</h2>
         ${sliderHtml(SLIDERS[4], 'id="ctl-speed"')}
@@ -130,9 +130,9 @@
       });
       $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)));
       $('#ctl-palette').value = s.palette;
-      $('#ctl-oil').checked = !!s.oil;
-      const oilOk = !!engine.getState().params.oilAllowed;           // needs Medium or High quality
-      ['#ctl-oil', '#ctl-oilIntensity'].forEach((sel) => { const el = $(sel); el.disabled = !oilOk; el.title = oilOk ? '' : 'Oil layer needs Medium or High quality'; });
+      $('#ctl-liquidLight').checked = !!s.liquidLight;
+      const overlayOk = !!engine.getState().params.liquidLightAllowed;           // needs Medium or High quality
+      ['#ctl-liquidLight', '#ctl-liquidLightIntensity'].forEach((sel) => { const el = $(sel); el.disabled = !overlayOk; el.title = overlayOk ? '' : 'The liquid light overlay needs Medium or High quality'; });
       $('#ctl-autopilot').checked = !!s.autopilot;
       $('#ctl-quality').value = s.quality;
       $$('[data-scene]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scene === s.scene)));
@@ -183,7 +183,7 @@
     });
     $$('[data-mode]').forEach((b) => b.addEventListener('click', () => apply({ mode: b.dataset.mode })));
     $('#ctl-palette').addEventListener('change', (e) => apply({ palette: e.target.value }));
-    $('#ctl-oil').addEventListener('change', (e) => apply({ oil: e.target.checked }));
+    $('#ctl-liquidLight').addEventListener('change', (e) => apply({ liquidLight: e.target.checked }));
     $('#ctl-autopilot').addEventListener('change', (e) => apply({ autopilot: e.target.checked }));
     $('#ctl-quality').addEventListener('change', (e) => apply({ quality: e.target.value }));
 
@@ -310,7 +310,7 @@
       } else if (k === 'b' || k === 'B') apply({ mode: cycle(MODES, s.mode) });
       else if (k === 'p' || k === 'P') apply({ palette: cycle(PALETTES, s.palette) });
       else if (k === 'a' || k === 'A') apply({ autopilot: !s.autopilot });
-      else if (k === 'o' || k === 'O') apply({ oil: !s.oil });
+      else if (k === 'l' || k === 'L') apply({ liquidLight: !s.liquidLight });
       else if (k === 'f' || k === 'F') toggleFullscreen();
       else if (k === 'h' || k === 'H') setPanel(panel.hidden);
       else if (k === 'ArrowUp') { e.preventDefault(); apply({ brightness: clamp(Math.round((s.brightness + 0.1) * 100) / 100, 0.2, 1.5) }); }

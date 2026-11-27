@@ -191,7 +191,7 @@ test('hotkeys keep working after a dropdown or checkbox was used, and never chan
   await page.keyboard.press('h');                 // letters must not type-ahead into the dropdown either
   expect((await settings(page)).palette).toBe('sunset');
   // and after a checkbox
-  await page.focus('#ctl-oil'); await page.keyboard.press('Space');
+  await page.focus('#ctl-liquidLight'); await page.keyboard.press('Space');
   const m = (await settings(page)).mode;
   await page.keyboard.press('b');
   expect((await settings(page)).mode).not.toBe(m);
