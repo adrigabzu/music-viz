@@ -392,7 +392,8 @@
 
     render(ctx, target) {
       const bg = this._bg || [0, 0, 0];
-      ctx.renderer.setClearColor(new T.Color().setRGB(bg[0], bg[1], bg[2], T.SRGBColorSpace), 1);   // same encoding the shader scenes output
+      // The clear colour is encoded for the screen (sRGB) but stored raw in a render target.
+      ctx.renderer.setClearColor(new T.Color().setRGB(bg[0], bg[1], bg[2], target ? T.LinearSRGBColorSpace : T.SRGBColorSpace), 1);
       ctx.renderer.setRenderTarget(target || null);
       ctx.renderer.clear();
       ctx.renderer.render(scene, camera);

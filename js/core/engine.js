@@ -19,6 +19,21 @@
     let renderScale = 1, params = governor.params(tier);
     let size = { w: 0, h: 0 };
     let active = null, ctx = null;
+    let outgoing = null, transition = null, rtA = null, rtB = null;
+    const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+
+    // Fullscreen composite used by transitions: mixes two scene textures and optionally a palette glow.
+    const blendScene = new THREE.Scene();
+    const blendCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const blendMat = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, uGlow: { value: 0 }, uGlowCol: { value: new THREE.Vector3() } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uGlow; uniform vec3 uGlowCol;
+        void main() { vec3 c = mix(texture2D(tA, vUv).rgb, texture2D(tB, vUv).rgb, uMix); gl_FragColor = vec4(mix(c, uGlowCol, uGlow), 1.0); }`,
+    });
+    const blendQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blendMat);
+    blendQuad.frustumCulled = false; blendScene.add(blendQuad);
     let lost = false, frames = 0, fpsEma = 50, lastNow = performance.now();
     let lastLook = null, lastFlowing = false;
     let autoPalette = { from: 'ember', to: null, t: 0 };
@@ -55,6 +70,25 @@
       size = s;
       renderer.setSize(s.w, s.h, false);
       if (active) active.resize(s.w, s.h, ctx);
+      if (outgoing) outgoing.def.resize(s.w, s.h, outgoing.ctx);
+      if (transition) allocTransitionTargets();
+    }
+
+    // Transition targets exist only while a transition runs (half resolution), so none leak afterwards.
+    function freeTransitionTargets() {
+      if (rtA) { rtA.dispose(); rtA = null; }
+      if (rtB) { rtB.dispose(); rtB = null; }
+    }
+    function allocTransitionTargets() {
+      freeTransitionTargets();
+      const w = Math.max(2, size.w >> 1), h = Math.max(2, size.h >> 1);
+      const mk = () => new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false });
+      rtA = mk(); rtB = mk();
+    }
+    function endTransition() {
+      if (outgoing) { try { outgoing.def.dispose(outgoing.ctx); } catch (e) { console.error(e); } }
+      outgoing = null; transition = null;
+      freeTransitionTargets();
     }
 
     function disposeActive() {
@@ -62,32 +96,61 @@
       active = null; ctx = null;
     }
 
+    function makeCtx(id) {
+      return { THREE, renderer, size: { w: size.w, h: size.h }, tier, params, options: (settings.sceneOptions || {})[id] || {}, debug: {}, pointer };
+    }
+    // Initialises a scene without touching the active one; null (with an engine:error) if unsupported.
+    function initScene(id) {
+      const def = DJV.scenes[id];
+      if (!def) return null;
+      const sup = def.supports ? def.supports(renderer) : { ok: true };
+      if (!sup.ok) { DJV.bus.emit('engine:error', { scene: id, reason: sup.reason }); return null; }
+      const c = makeCtx(id);
+      def.init(c);
+      def.resize(size.w, size.h, c);
+      return { def, ctx: c };
+    }
+
     function buildScene(id) {
       const def = DJV.scenes[id];
       if (!def) return false;
       const sup = def.supports ? def.supports(renderer) : { ok: true };
       if (!sup.ok) { DJV.bus.emit('engine:error', { scene: id, reason: sup.reason }); return false; }
+      endTransition();
       disposeActive();
-      ctx = { THREE, renderer, size: { w: size.w, h: size.h }, tier, params, options: (settings.sceneOptions || {})[id] || {}, debug: {} };
-      active = def;
-      def.init(ctx);
-      def.resize(size.w, size.h, ctx);
+      const next = initScene(id);
+      if (!next) return false;
+      active = next.def; ctx = next.ctx;
       settings.scene = id;
       DJV.bus.emit('engine:scene', { id });
       return true;
     }
 
-    function setScene(id) {
-      const ok = buildScene(id);
-      if (ok) settings.scene = id;
-      return ok;
+    // Switches scene. duration 0 is immediate; otherwise a crossfade (or, at tier low, a fade through a
+    // palette glow) of `duration` seconds (default 7). A request during a transition completes that one
+    // at once and starts the new one, so rapid requests collapse to the latest and nothing leaks.
+    function setScene(id, opts) {
+      const dur = opts && opts.duration !== undefined ? opts.duration : 7;
+      if (active && active.id === id) return true;
+      if (!DJV.scenes[id]) return false;
+      if (!active || dur <= 0) return buildScene(id);
+      endTransition();
+      const next = initScene(id);
+      if (!next) return false;
+      outgoing = { def: active, ctx };
+      active = next.def; ctx = next.ctx;
+      transition = { t: 0, dur, mode: params.transitionMode === 'glow' ? 'glow' : 'crossfade' };
+      allocTransitionTargets();
+      settings.scene = id;
+      DJV.bus.emit('engine:scene', { id });
+      return true;
     }
 
     function setSettings(patch) {
       const prev = settings;
       settings = Object.assign({}, settings, patch);
       if (patch.quality !== undefined) governor.setTier(patch.quality);
-      if (patch.scene !== undefined && patch.scene !== prev.scene && !setScene(patch.scene)) settings.scene = prev.scene;
+      if (patch.scene !== undefined && patch.scene !== prev.scene && !setScene(patch.scene, { duration: 0 })) settings.scene = prev.scene;
       if (ctx && active) ctx.options = (settings.sceneOptions || {})[active.id] || {};
       DJV.bus.emit('settings:changed', settings);
     }
@@ -144,11 +207,36 @@
       look.exposure = limiter.exposure(look.exposure, dt);
       lastLook = look;
 
-      ctx.size.w = size.w; ctx.size.h = size.h; ctx.tier = tier; ctx.params = params;
       pointer.active = now - pointer.at < 4000;
-      ctx.pointer = pointer;
-      active.update(dt * settings.speed, signals, look, ctx);
-      active.render(ctx, null);
+      const sync = (c) => { c.size.w = size.w; c.size.h = size.h; c.tier = tier; c.params = params; c.pointer = pointer; };
+      sync(ctx); if (outgoing) sync(outgoing.ctx);
+      const sdt = dt * settings.speed;
+
+      if (transition) {
+        transition.t += dt;
+        const p = transition.t / transition.dur;
+        if (p >= 1) endTransition();
+      }
+      if (!transition) {
+        active.update(sdt, signals, look, ctx);
+        active.render(ctx, null);
+      } else {
+        const p = transition.t / transition.dur, bu = blendMat.uniforms;
+        if (transition.mode === 'crossfade') {
+          outgoing.def.update(sdt, signals, look, outgoing.ctx); outgoing.def.render(outgoing.ctx, rtA);
+          active.update(sdt, signals, look, ctx); active.render(ctx, rtB);
+          bu.uMix.value = smooth(p); bu.uGlow.value = 0;
+        } else {                                   // glow: one scene at a time, fading through a palette glow
+          if (p < 0.5) { outgoing.def.update(sdt, signals, look, outgoing.ctx); outgoing.def.render(outgoing.ctx, rtA); bu.uMix.value = 0; }
+          else { active.update(sdt, signals, look, ctx); active.render(ctx, rtB); bu.uMix.value = 1; }
+          bu.uGlow.value = 0.6 * smooth(p < 0.5 ? p * 2 : (1 - p) * 2);
+        }
+        const g = look.ramp[3], h = look.ramp[4];
+        bu.uGlowCol.value.set((g[0] * 0.7 + h[0] * 0.3) * look.exposure, (g[1] * 0.7 + h[1] * 0.3) * look.exposure, (g[2] * 0.7 + h[2] * 0.3) * look.exposure);
+        bu.tA.value = rtA.texture; bu.tB.value = rtB.texture;
+        renderer.setRenderTarget(null);
+        renderer.render(blendScene, blendCam);
+      }
       frames++;
       drawProbes();
     }
@@ -157,6 +245,7 @@
     canvas.addEventListener('webglcontextrestored', () => {
       const id = active && active.id;
       size = { w: 0, h: 0 };
+      endTransition();
       if (id) { active.dispose(ctx); active = null; applySize(); buildScene(id); }
       lost = false; lastNow = performance.now();
     });
@@ -172,6 +261,7 @@
       getState: () => ({
         sceneId: active && active.id, renderScale, tier, fps: fpsEma, flowing: lastFlowing,
         frames, look: lastLook, params, settings, size: { w: size.w, h: size.h }, debug: ctx ? ctx.debug : null,
+        transitioning: !!transition, transition: transition ? { mode: transition.mode, progress: transition.t / transition.dur, duration: transition.dur } : null,
       }),
       // Test/debug aid: resolves after the next rendered frame with luminance stats of the canvas.
       probe: (opts) => new Promise((resolve) => probes.push({ opts: opts || {}, resolve })),
