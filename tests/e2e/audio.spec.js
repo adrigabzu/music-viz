@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 test.beforeEach(async ({ page }) => {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
-  await page.goto('/index.html');
+  await page.goto('/index.html?noboot');
   await page.waitForFunction(() => window.DJV && DJV.audio);
 });
 

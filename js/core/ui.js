@@ -276,7 +276,12 @@
         if (document.fullscreenElement && start.hidden) setPanel(false);
       }, 3000);
     }
-    document.addEventListener('mousemove', () => {
+    // Browsers fire synthetic mousemove events at unchanged coordinates (after layout changes);
+    // only a real change of position counts as activity.
+    let lastX = null, lastY = null;
+    document.addEventListener('mousemove', (e) => {
+      if (e.clientX === lastX && e.clientY === lastY) return;
+      lastX = e.clientX; lastY = e.clientY;
       bumpIdle();
       if (start.hidden && panel.hidden) setPanel(true);
     });

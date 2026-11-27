@@ -6,8 +6,9 @@
     try { return root.localStorage; } catch (e) { return null; }
   }
 
-  DJV.boot = function boot() {
-    const settings = DJV.settings.load(safeStorage(), root.location.search);
+  // `overrides` lets tests pick the starting scene without building a heavy one first.
+  DJV.boot = function boot(overrides) {
+    const settings = Object.assign(DJV.settings.load(safeStorage(), root.location.search), overrides || {});
     const engine = DJV.engine.init(document.getElementById('stage'), settings);
     DJV.ui.init(engine);
     return engine;

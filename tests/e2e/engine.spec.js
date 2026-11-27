@@ -5,7 +5,7 @@ async function boot(page) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
-  await page.goto('/index.html');
+  await page.goto('/index.html?noboot');
   await page.waitForFunction(() => window.DJV && DJV.engine);
   await page.addScriptTag({ path: path.join(__dirname, 'fixtures/testscene.js') });
   await page.evaluate(async () => {

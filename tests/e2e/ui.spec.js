@@ -8,7 +8,7 @@ async function boot(page, init) {
   await page.goto('/index.html?noboot');
   await page.waitForFunction(() => window.DJV && DJV.boot);
   await page.addScriptTag({ path: path.join(__dirname, 'fixtures/fakescenes.js') });
-  await page.evaluate(() => { DJV.boot(); DJV.engineInstance.setScene(DJV.sceneOrder[0]); });
+  await page.evaluate(() => { DJV.boot({ scene: 'fake1' }); });
 }
 const settings = (page) => page.evaluate(() => DJV.engineInstance.getState().settings);
 
@@ -100,7 +100,7 @@ test('slider changes persist across reloads', async ({ page }) => {
   await page.waitForTimeout(500);
   await page.reload(); await page.waitForFunction(() => window.DJV && DJV.boot);
   await page.addScriptTag({ path: path.join(__dirname, 'fixtures/fakescenes.js') });
-  await page.evaluate(() => { DJV.boot(); });
+  await page.evaluate(() => { DJV.boot({ scene: 'fake1' }); });
   expect(await page.evaluate(() => document.getElementById('ctl-speed').value)).toBe('2');
 });
 
@@ -160,4 +160,19 @@ test('scene Advanced controls are saved per scene', async ({ page }) => {
     return { id, scene: s.scene, saved: s.sceneOptions[s.scene][id], want: Number(el.value) };
   });
   expect(r.saved).toBeCloseTo(r.want, 5);
+});
+
+test('a mousemove event at unchanged coordinates does not wake the cursor or panel', async ({ page }) => {
+  await boot(page); await page.click('#start-flow');
+  const fire = (x, y) => page.evaluate(([x, y]) => document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y })), [x, y]);
+  await fire(50, 50);
+  await page.keyboard.press('h');
+  await page.waitForTimeout(3300);
+  await expect(page.locator('body')).toHaveClass(/cursor-hidden/);
+  await fire(50, 50);                       // synthetic: same position
+  await expect(page.locator('body')).toHaveClass(/cursor-hidden/);
+  await expect(page.locator('#panel')).toBeHidden();
+  await fire(120, 90);                      // real movement
+  await expect(page.locator('body')).not.toHaveClass(/cursor-hidden/);
+  await expect(page.locator('#panel')).toBeVisible();
 });
