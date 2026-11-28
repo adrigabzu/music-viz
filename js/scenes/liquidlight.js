@@ -103,10 +103,12 @@
       uniform vec3 uBg, uAccent; uniform vec3 uRamp[5];
       uniform float uAccentAmt, uExposure, uAdditive, uTh, uShade, uGlow, uTime, uPulse;
       uniform vec2 uOff[3];
-      uniform float uLamp, uBacklight, uPressAmt;
+      uniform float uLamp, uBacklight, uPressAmt, uBeads;
       uniform vec2 uPressPos;
       uniform vec3 uDish[3];
       uniform vec3 uCols[4];
+      uniform int uNB;
+      uniform vec4 uBub[16];
 
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) {
@@ -160,12 +162,18 @@
         // concentric wrinkle ridges in some lobes
         float ridges = smoothstep(0.86, 0.97, sin(e * 62.0 + h * 6.2831)) * step(0.5, h3) * smoothstep(0.05, 0.12, e);
         col *= 1.0 - 0.45 * ridges;
-        // foam: small bright beads with a dark lip, dense along the seams, everywhere in foamy lobes
-        Cell f = worley(p * 9.0 + 3.3, seed + 9.0, 0.38);
-        float bead = 1.0 - smoothstep(0.16, 0.27, f.d1);
-        float lip = smoothstep(0.26, 0.31, f.d1) * (1.0 - smoothstep(0.31, 0.4, f.d1));
-        float foam = mix(1.0 - smoothstep(0.03, 0.22, e), 1.0, step(0.7, h4)) * 0.9;
-        col = col * (1.0 - 0.3 * lip * foam) + (col * 0.5 + 0.2) * bead * foam * 0.5;
+        // fine pebbly grain, as on the real films: tiny dark pores, denser along the seams. Always on.
+        float pores = smoothstep(0.64, 0.82, vn(p * 34.0 + seed));
+        col *= 1.0 - 0.16 * pores * (0.5 + 0.5 * (1.0 - smoothstep(0.03, 0.3, e)));
+        // foam beads: small bright bubbles with a dark lip, dense along the seams, everywhere in foamy lobes.
+        // They look like bubbles, so they belong to the Bubbles slider and are absent at 0.
+        if (uBeads > 0.01) {
+          Cell f = worley(p * 9.0 + 3.3, seed + 9.0, 0.38);
+          float bead = 1.0 - smoothstep(0.16, 0.27, f.d1);
+          float lip = smoothstep(0.26, 0.31, f.d1) * (1.0 - smoothstep(0.31, 0.4, f.d1));
+          float foam = mix(1.0 - smoothstep(0.03, 0.22, e), 1.0, step(0.7, h4)) * 0.9 * uBeads;
+          col = col * (1.0 - 0.3 * lip * foam) + (col * 0.5 + 0.2) * bead * foam * 0.5;
+        }
         F.col = clamp(col, 0.0, 1.0);
         return F;
       }
@@ -277,12 +285,33 @@
         c *= vig;
         if (uAdditive > 0.5) c += lampCol * 0.05 * hot * hot * hot * uLamp * uGlow;     // the hotspot's glow
 
-        // A pressed glass: the liquid thins, a brief bloom of lamp light and a ring spreading outward.
+        // Bubbles: clear vapour (less dye, more lamp), a dark refracting rim and a bright catch-light. They slide in
+        // from off screen, so they are simply moved circles: no growing, fading or popping.
+        for (int i = 0; i < 16; i++) {
+          if (i >= uNB) break;
+          vec4 B = uBub[i];
+          vec2 d = (vUv - B.xy) * vec2(asp, 1.0);
+          float rr = B.z, dist = length(d);
+          float t = (dist - rr) / (rr * 0.1 + 0.0016);
+          float rim = exp(-t * t);
+          float inner = 1.0 - smoothstep(rr * 0.5, rr, dist);
+          float hl = rim * clamp(0.5 + 0.5 * dot(normalize(d + vec2(1e-5)), vec2(-0.6, 0.8)), 0.0, 1.0);
+          if (uAdditive > 0.5) {
+            c = mix(c, c * 0.8 + uRamp[4] * 0.2, inner * 0.5);
+            c -= c * rim * 0.25;
+            c += mix(uRamp[4], vec3(1.0), 0.5) * hl * 0.55 * uGlow;
+          } else {
+            c = mix(c, uBg * vig, inner * 0.45);
+            c *= 1.0 - 0.3 * rim;
+            c += vec3(0.2) * hl;
+          }
+        }
+
+        // A pressed glass: the liquid thins and a brief soft bloom of lamp light shows (no ring: it looked like a bubble).
         if (uPressAmt > 0.001) {
           float pd = length((vUv - uPressPos) * vec2(asp, 1.0));
-          float ring = exp(-pow2((pd - (1.0 - uPressAmt) * 0.28) / 0.014));
           float bloom = exp(-pd * pd / 0.014);
-          float lift = uPressAmt * (0.22 * bloom + 0.3 * ring * uPressAmt);
+          float lift = uPressAmt * 0.26 * bloom;
           c = uAdditive > 0.5 ? c + mix(uRamp[4], vec3(1.0), 0.4) * lift * uGlow : mix(c, vec3(1.0), lift * 0.7);
         }
         gl_FragColor = vec4(clamp(c * uExposure, 0.0, 1.0), 1.0);
@@ -569,6 +598,7 @@
       { id: 'fade', label: 'Fade', min: 0, max: 1, default: 0.3 },
       { id: 'flow', label: 'Flow', min: 0, max: 1, default: 0.6 },
       { id: 'lamp', label: 'Projector lamp', min: 0, max: 1, default: 0.5 },
+      { id: 'bubbles', label: 'Bubbles', min: 0, max: 1, default: 0 },
       { id: 'press', label: 'Glass press', min: 0, max: 1, default: 0.5 },
       { id: 'backlight', label: 'Backlight', min: 0, max: 1, default: 0.3 },
       { id: 'contrast', label: 'Colour contrast', min: 0, max: 1, default: 0.7 },
@@ -599,9 +629,10 @@
           uRamp: { value: [0, 1, 2, 3, 4].map(() => new T.Vector3()) },
           uAccentAmt: { value: 0 }, uExposure: { value: 1 }, uAdditive: { value: 1 },
           uTh: { value: 0.35 }, uShade: { value: 2.5 }, uGlow: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 0 }, uOff: { value: [0, 1, 2].map(() => new T.Vector2()) },
-          uLamp: { value: 0.5 }, uBacklight: { value: 0.3 }, uPressAmt: { value: 0 }, uPressPos: { value: new T.Vector2(0.5, 0.5) },
+          uLamp: { value: 0.5 }, uBacklight: { value: 0.3 }, uBeads: { value: 0 }, uPressAmt: { value: 0 }, uPressPos: { value: new T.Vector2(0.5, 0.5) },
           uDish: { value: [0, 1, 2].map(() => new T.Vector3()) },
           uCols: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
+          uNB: { value: 0 }, uBub: { value: Array.from({ length: 16 }, () => new T.Vector4()) },
         }),
       };
       tierName = TIERS[ctx.tier] ? ctx.tier : 'med';
@@ -612,6 +643,7 @@
         t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, pre: 0, acc: [0.5, 0.5, 0.5],
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
         off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
+        bub: DJV.bubbles.create({ max: 16 }), bubSeen: 0, bubOnScreen: 0,
         spawns: 0, spawnEdgeMax: 0, filling: false, contrast: 0.7, cols: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]], pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
       };
     },
@@ -667,6 +699,8 @@
       // The rig: lamp, backlight, one slowly wandering round projector per layer and the press bloom.
       u.uLamp.value = o.lamp === undefined ? 0.5 : o.lamp;
       u.uBacklight.value = o.backlight === undefined ? 0.3 : o.backlight;
+      u.uBeads.value = o.bubbles === undefined ? 0 : o.bubbles;
+      ctx.debug.beads = u.uBeads.value;
       const RAD = [1.3, 1.15, 1.0];
       for (let i = 0; i < 3; i++) {
         u.uDish.value[i].set(
@@ -674,10 +708,19 @@
           0.14 * Math.sin(st.t * 0.04 * (i + 1) + i * 1.3), RAD[i]);
       }
       for (let i = 0; i < 4; i++) u.uCols.value[i].set(st.cols[i][0], st.cols[i][1], st.cols[i][2]);
+      // Bubbles drift the way the middle layer does, and are drawn as moved circles.
+      st.bub.update(h, o.bubbles === undefined ? 0 : o.bubbles, st.dir[1]);
+      const bs = st.bub.items;
+      for (const b of bs) if (b.id > st.bubSeen) {     // a new bubble must start completely off screen
+        st.bubSeen = b.id;
+        if (!(b.x + b.r <= 0 || b.x - b.r >= 1 || b.y + b.r <= 0 || b.y - b.r >= 1)) st.bubOnScreen++;
+      }
+      for (let i = 0; i < bs.length; i++) u.uBub.value[i].set(bs[i].x, bs[i].y, bs[i].r, bs[i].a);
+      u.uNB.value = bs.length;
       u.uPressAmt.value = st.pressAmt;
       u.uPressPos.value.set(st.pressPos[0], st.pressPos[1]);
       const dbg = ctx.debug;
-      dbg.presses = st.presses; dbg.spawns = st.spawns; dbg.spawnEdgeMax = st.spawnEdgeMax;
+      dbg.bubbles = bs.length; dbg.bubblesBorn = st.bub.total; dbg.bubbleBirthsOnScreen = st.bubOnScreen; dbg.presses = st.presses; dbg.spawns = st.spawns; dbg.spawnEdgeMax = st.spawnEdgeMax;
     },
 
     render(ctx, target) {

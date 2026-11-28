@@ -160,7 +160,7 @@
       birth: new Float32Array(N).fill(1e9), death: new Float32Array(N).fill(-1e9),
       counter: 0, t: 0, acc: 0, dirty: false, uploadCd: 0, angle: 0,
       wave: { c: new T.Vector3(), r: 99, amp: 0, cd: 0 },
-      hand: new T.Vector3(), handTarget: new T.Vector3(), repel: 0, beatCd: 0, pushCd: 0, pushes: 0,
+      hand: new T.Vector3(), handU: new T.Vector3(), handTarget: new T.Vector3(), repel: 0, beatCd: 0, pushCd: 0, pushes: 0,
     };
     ctx.debug.nodes = N; ctx.debug.pushes = 0; ctx.debug.pushSize = PUSH_NB; ctx.debug.handReal = false;
   }
@@ -269,6 +269,8 @@
       { id: 'density', label: 'Node density', min: 0.4, max: 1, default: 0.8 },
       { id: 'growth', label: 'Growth rate', min: 0, max: 1, default: 0.5 },
       { id: 'camera', label: 'Camera drift', min: 0, max: 1, default: 0.5 },
+      { id: 'nodeSize', label: 'Node size', min: 0.4, max: 3, default: 1 },
+      { id: 'spread', label: 'Network spread', min: 0.5, max: 1.6, default: 1 },
     ],
     supports: () => ({ ok: true }),
 
@@ -318,9 +320,18 @@
       camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld(true);
 
-      // Hand, eased so a mouse jump glides.
+      // Spread: the stored network keeps its own coordinates; the whole of it is stretched on screen, so turning the
+      // slider morphs it smoothly (1.5 takes all the screen). Depth stretches less, so nothing swells into the lens.
+      const spreadTarget = o.spread === undefined ? 1 : o.spread;
+      st.spread = st.spread === undefined ? spreadTarget : st.spread + (spreadTarget - st.spread) * Math.min(1, dt * 3);
+      const sz = 1 + (st.spread - 1) * 0.4;
+      [lines, points, grab].forEach((m) => { if (m) m.scale.set(st.spread, st.spread, sz); });
+      ctx.debug.spread = st.spread;
+
+      // Hand, eased so a mouse jump glides. It lives in screen-space coordinates; the network's own are divided by the spread.
       ctx.debug.handReal = handTarget(ctx, t, st.handTarget);
       st.hand.lerp(st.handTarget, Math.min(1, dt * 7));
+      st.handU.copy(st.hand).divideScalar(st.spread);
 
       // Growth: births per second keep the living population near density * capacity.
       const life = LIFE / (0.4 + 1.2 * growth);
@@ -333,7 +344,7 @@
       st.pushCd -= dt;
       if (onset > 0.34 && st.pushCd <= 0) {
         st.pushCd = 0.7;
-        for (let i = 0; i < PUSH_NB; i++) spawn(t, life, st.hand);
+        for (let i = 0; i < PUSH_NB; i++) spawn(t, life, st.handU);
         st.pushes++; ctx.debug.pushes = st.pushes;
       }
       st.uploadCd -= dt;
@@ -361,13 +372,14 @@
       mats.forEach((u) => {
         u.uTime.value = t; u.uAmp.value = amp;
         u.uWaveR.value = w.r; u.uWaveAmp.value = w.amp; u.uWaveC.value.copy(w.c);
-        u.uHand.value.copy(st.hand);
+        u.uHand.value.copy(st.handU);
         u.uRepel.value = st.repel * Math.min(1.2, 0.5 + 0.6 * bass);
         u.uExposure.value = look.exposure;
       });
       const u = lineMat.uniforms, p = ptMat.uniforms, g = grabMat.uniforms;
       u.uPulseSpeed.value = 0.25 + 0.4 * s.energy;
-      p.uScale.value = ctx.size.h * 0.5;
+      p.uScale.value = ctx.size.h * 0.5 * (o.nodeSize === undefined ? 1 : o.nodeSize);
+      ctx.debug.pointScale = p.uScale.value;
       p.uBloom.value = 1 + 0.5 * s.swell + 0.2 * bass;
       p.uBubble.value = 0.3 + 0.9 * Math.min(1, treb);                // bubble: treble swells the nodes by the hand
       g.uGrabDist.value = 2.0 + 1.0 * s.swell;

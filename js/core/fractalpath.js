@@ -9,13 +9,16 @@
   // ("minibrots"). If c_main = lambda * (c - ck) maps the neighbourhood of a minibrot centre ck onto the whole
   // set, then zooming from the wide view into that minibrot ends on a picture that looks like the wide view
   // again, and the next dive can start there with no visible step. lambda (modulus L, angle phi) was found by
-  // matching the set's interior against each copy (overlap 0.89 to 0.97; see tests/fractalpath.test.js, which
-  // re-checks it by rendering). `period` is the copy's period: escape counts there are about period times
-  // larger, so colour counts are scaled by 1/period toward the end.
+  // matching the set's interior against each copy (overlap 0.92 to 0.96; tests/fractalpath.test.js re-checks it
+  // by rendering). These four were picked from a scan of copies in the upper half of the set because the dive to
+  // each one passes through dense spiral terrain (the cleft between the cardioid and the bulbs), which is what
+  // gives the picture its filigree. `period` is the copy's period: escape counts there are about period times
+  // larger, so colour counts are scaled by 1/period over the last e-fold of the dive.
   const LOOPS = [
-    { id: 'airplane', period: 3, ck: [-1.7548776662466927, 0], L: 54.57177, phi: 0 },
-    { id: 'feather', period: 5, ck: [-1.6254137251233036, 0], L: 248.4022, phi: 0 },
-    { id: 'rift', period: 4, ck: [-0.15652016683375508, 1.0322471089228318], L: 122.0701, phi: 0.65767 },
+    { id: 'valley', period: 9, ck: [-0.10546993816740449, 0.92399952377533379], L: 435.112, phi: 1.725 },
+    { id: 'cleft', period: 8, ck: [0.022860533259551664, 0.81366991823463219], L: 1701.647, phi: 5.24 },
+    { id: 'coast', period: 9, ck: [-0.92259048806905608, 0.31056692683033466], L: 2103.473, phi: 4.2456 },
+    { id: 'garland', period: 7, ck: [-1.0281938524548175, 0.36137651711856172], L: 1029.2, phi: 3.4442 },
   ];
 
   const L_WIDE = Math.log(WIDE.scale);
@@ -54,7 +57,7 @@
       a: { cx: ca[0], cy: ca[1], scale, angle: theta + g },
       b: { cx: cb[0], cy: cb[1], scale: scale * l.L, angle: theta + g + l.phi },
       depth: u,
-      nuA: Math.pow(1 / l.period, smooth((u - 0.35) / 0.65)),
+      nuA: Math.pow(1 / l.period, smooth((u * l.span - (l.span - 2 * DISSOLVE)) / (2 * DISSOLVE))),
     };
   }
 

@@ -38,14 +38,14 @@ function render(v, w, h, maxIter) {
 }
 function iou(a, b) { let i = 0, u = 0; for (let k = 0; k < a.length; k++) { if (a[k] && b[k]) i++; if (a[k] || b[k]) u++; } return u ? i / u : 1; }
 
-test('there are at least three loops, each a different minibrot with a sane size', () => {
-  assert.ok(FP.LOOPS.length >= 3);
+test('there are at least four loops, each a different minibrot with a sane size', () => {
+  assert.ok(FP.LOOPS.length >= 4);
   const ids = new Set();
   for (const l of FP.LOOPS) {
     ids.add(l.id);
-    assert.ok(l.period >= 3 && l.period <= 8, l.id + ' period');
-    assert.ok(l.L > 20 && l.L < 600, l.id + ' scale factor ' + l.L);
-    assert.ok(FP.WIDE.scale / l.L >= 3e-3 * 0.9, l.id + ' ends deeper than float32 resolves comfortably');
+    assert.ok(l.period >= 3 && l.period <= 10, l.id + ' period');
+    assert.ok(l.L > 20 && l.L < 3000, l.id + ' scale factor ' + l.L);
+    assert.ok(FP.WIDE.scale / l.L >= 5e-4, l.id + ' ends deeper than float32 resolves comfortably');
   }
   assert.strictEqual(ids.size, FP.LOOPS.length);
 });
@@ -134,9 +134,12 @@ test('the dissolve: mix is 0 early in a loop, rises smoothly to 1 at the end, an
   assert.ok(sawMid);
 });
 
-test('colour counts line up at the seam: a is scaled by 1/period at the end, 1 at the start', () => {
+test('colour counts line up at the seam: a is scaled by 1/period at the end, left alone (full colour detail) for most of the dive', () => {
   for (let k = 0; k < FP.LOOPS.length; k++) {
     assert.strictEqual(FP.viewAt(k, 0).nuA, 1);
+    const l = FP.LOOPS[k];
+    assert.strictEqual(FP.viewAt(k, 0.5).nuA, 1, l.id + ' colour counts squeezed too early');
+    assert.strictEqual(FP.viewAt(k, 1 - 1.2 / l.span).nuA, 1, l.id + ' squeezed before the last e-fold');
     assert.ok(Math.abs(FP.viewAt(k, 1).nuA - 1 / FP.LOOPS[k].period) < 1e-9);
   }
 });

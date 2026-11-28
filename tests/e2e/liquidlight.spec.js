@@ -37,7 +37,7 @@ const CENTRE = []; for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.05, 0
 test('liquidlight: exposes its rig, shape and colour controls', async ({ page }) => {
   await open(page, 'dusk');
   const ids = await page.evaluate(() => DJV.scenes.liquidlight.controls.map((c) => c.id));
-  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'press', 'backlight', 'contrast']);
+  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'bubbles', 'press', 'backlight', 'contrast']);
 });
 
 test('lamp: the projector hotspot dims the corners relative to the centre, and 0 leaves the field flat', async ({ page }) => {
@@ -51,13 +51,39 @@ test('lamp: the projector hotspot dims the corners relative to the centre, and 0
   expect(page.errors).toEqual([]);
 });
 
-test('no heat bubbles: the scene has no bubble state and no boil control', async ({ page }) => {
+test('bubbles: none by default, they slide in from off screen when the slider is raised, and stop when it is back at 0', async ({ page }) => {
   await open(page, 'dusk', {});
   await page.evaluate(() => DJV.audio.start('demo'));
   await framesLater(page, 30);
-  const d = await debug(page);
-  expect('bubbles' in d || 'bubblesBorn' in d).toBe(false);
+  const idle = await debug(page);
+  expect(idle.bubblesBorn, 'none by default').toBe(0);
+  expect(idle.bubbles).toBe(0);
+  expect(await page.evaluate(() => DJV.scenes.liquidlight.controls.find((c) => c.id === 'bubbles').default)).toBe(0);
   expect(await page.evaluate(() => DJV.scenes.liquidlight.controls.some((c) => c.id === 'boil'))).toBe(false);
+
+  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { bubbles: 1 } } }));
+  await page.waitForFunction(() => (DJV.engineInstance.getState().debug.bubblesBorn || 0) > 2, null, { timeout: 120000 });
+  const d = await debug(page);
+  expect(d.bubbles).toBeLessThanOrEqual(16);
+  expect(d.bubbleBirthsOnScreen, 'bubbles that were born inside the picture').toBe(0);
+
+  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { bubbles: 0 } } }));
+  await framesLater(page, 5);
+  const born = (await debug(page)).bubblesBorn;
+  await framesLater(page, 40);
+  expect((await debug(page)).bubblesBorn, 'no births at 0').toBe(born);
+  expect(page.errors).toEqual([]);
+});
+
+// The beads' look is judged by eye (no pixel measure separates them from the seams and ridges); what is
+// checked here is that none are switched on by default and that the slider reaches the shader.
+test('bubbles: the bubble-like foam beads belong to the Bubbles slider (off by default, value reaches the shader)', async ({ page }) => {
+  await open(page, 'dusk', { flow: 0 });
+  await framesLater(page, 8);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.beads), 'no beads by default').toBe(0);
+  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 0, press: 0, backlight: 0, bubbles: 0.6 } } }));
+  await framesLater(page, 6);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.beads)).toBeCloseTo(0.6, 3);
   expect(page.errors).toEqual([]);
 });
 

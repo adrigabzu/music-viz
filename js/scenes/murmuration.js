@@ -180,6 +180,7 @@
       { id: 'flockSize', label: 'Flock size', min: 0.5, max: 1, default: 1 },
       { id: 'linkRadius', label: 'Link radius', min: 0.15, max: 0.5, default: 0.3 },
       { id: 'cohesion', label: 'Cohesion', min: 0, max: 1, default: 0.5 },
+      { id: 'nodeSize', label: 'Node size', min: 0.4, max: 3, default: 1 },
     ],
     supports: () => ({ ok: true }),
 
@@ -249,7 +250,9 @@
       const lu = lineMat.uniforms, pu = ptMat.uniforms;
       lu.uExposure.value = pu.uExposure.value = look.exposure;
       pu.uScale.value = ctx.size.h * 0.5;
-      pu.uSize.value = 0.085 + 0.03 * s.swell;
+      const nodeSize = o.nodeSize === undefined ? 1 : o.nodeSize;
+      pu.uSize.value = (0.085 + 0.03 * s.swell) * nodeSize;
+      ctx.debug.nodeSize = nodeSize;
       if (additive) {
         const l = mixc(r[2]), cool = mixc(r[2]), hot = mixc(r[4]);
         lu.uCol.value.set(l[0], l[1], l[2]); lu.uAmt.value = 0.42;

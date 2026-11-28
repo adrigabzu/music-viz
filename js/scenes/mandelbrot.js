@@ -95,7 +95,7 @@
     }
   `;
 
-  const CAPS = { low: 120, med: 220, high: 360 };
+  const CAPS = { low: 150, med: 260, high: 420 };
 
   let scene, camera, mesh, mat, time = 0, path = null;
 
@@ -146,7 +146,7 @@
       const cap = CAPS[ctx.tier] || CAPS.med;
       const detail = o.detail === undefined ? 1 : o.detail;
       // Deeper views need more iterations to resolve the filaments; the tier caps how many we can afford.
-      const want = Math.floor((60 + 30 * Math.log(DJV.fractalpath.WIDE.scale / v.scale)) * detail);
+      const want = Math.floor((80 + 40 * Math.log(DJV.fractalpath.WIDE.scale / v.scale)) * detail);
       const iterations = Math.max(48, Math.min(cap, want));
 
       u.uCenter.value.set(v.cx, v.cy);

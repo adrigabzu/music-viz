@@ -30,7 +30,7 @@ Things the headless test browser cannot check. Tick them off on the real laptop,
 - [ ] Reaction-diffusion and Liquid light on the laptop's own GPU: smooth, or greyed out with a reason?
 - [ ] Liquid light overlay (`L`) at Medium and High.
 - [ ] **Liquid light** scene on the wall in each mode: does Lantern read as light through stained glass, and do the round projector pools in Dusk and Ember feel like a real show? Try the Projector lamp, Boiling bubbles, Glass press, Backlight and Colour contrast options (each 0 to 1) and note good defaults. Compare the lobes, seams, foam and round drops with the reference snapshots of real shows: what still looks wrong? Glass press is a quick local flash: judge it on the wall.
-- [ ] **Mandelbrot zoom** at full size: smooth at Auto, with the filaments crisp as it dives. Watch a whole loop (about a minute) and the dissolve into the next one: does the endless zoom feel seamless, and is the colour change at the dissolve (a deep indigo field turning rust, or the reverse) acceptable? Tell me which of the three loops (airplane, feather, rift) looks best.
+- [ ] **Mandelbrot zoom** at full size: smooth at Auto, with the filaments crisp as it dives. Watch a whole loop (about a minute) and the dissolve into the next one: does the endless zoom feel seamless, and is the colour change at the dissolve (a deep indigo field turning rust, or the reverse) acceptable? Tell me which of the four loops (valley, cleft, coast, garland) looks best, and whether the detail is as rich as the reference picture (dense spiral bands everywhere).
 - [ ] Mandelbrot on a slow GPU: the render scale drops rather than the frame rate; check Detail 0.5 helps.
 
 ## 5. How it reads on the wall
@@ -39,6 +39,8 @@ Things the headless test browser cannot check. Tick them off on the real laptop,
 - [ ] **Neon club** and **Indigo & copper** on the real wall, in each brightness mode: does neon feel like a club, and do the indigo and periwinkle read as blue rather than going muddy on your projector? Lantern with Neon is the one to judge.
 - [ ] Each of the five warm palettes reads warm on the real wall; the rare violet accent feels rare, not dominant (Accent slider).
 - [ ] Nothing flashes uncomfortably on a drop or at a beat. Flash limits are built in and tested, but judge it on the wall.
+- [ ] Neural web *Network spread* at 1.5 on the real screen (does it take the whole picture without nodes swelling into the lens?) and *Node size*; Murmuration *Node size*. Note the values you like.
+- [ ] Liquid light *Bubbles* slider: do bubbles that slide in from the edges feel right, and at what amount?
 - [ ] Neural web and Murmuration with the mouse: grab, repulse and parting the flock feel good (move the mouse over the page).
 
 ## 6. Real music

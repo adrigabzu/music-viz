@@ -97,7 +97,7 @@ test('liquidlight: is selectable with the 2 hotkey and exposes its controls', as
   await page.keyboard.press('2');
   await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'liquidlight');
   const ids = await page.evaluate(() => DJV.scenes.liquidlight.controls.map((c) => c.id));
-  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'press', 'backlight', 'contrast']);
+  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'bubbles', 'press', 'backlight', 'contrast']);
 });
 
 // Kaleido: the mirror-segment count may only change on a section event, never mid-phrase.
@@ -284,7 +284,7 @@ test('mandelbrot: it dives endlessly (total depth only grows, no zoom-out) and r
   expect(b.total, 'the dive got deeper').toBeGreaterThan(a.total);
   expect(b.depth).toBeGreaterThanOrEqual(0); expect(b.depth).toBeLessThanOrEqual(1);
   expect(b.mix).toBeGreaterThanOrEqual(0); expect(b.mix).toBeLessThanOrEqual(1);
-  expect(['airplane', 'feather', 'rift']).toContain(b.loop);
+  expect(['valley', 'cleft', 'coast', 'garland']).toContain(b.loop);
   expect('heading' in b, 'there is no zoom-out phase').toBe(false);
   expect(b.iterations).toBeGreaterThanOrEqual(48);
   expect(page.errors).toEqual([]);
@@ -343,4 +343,85 @@ test('mandelbrot: the Zoom speed option 0 holds the view still', async ({ page }
   expect(a2).toBeGreaterThanOrEqual(0);
   const b = await page.evaluate(() => DJV.engineInstance.getState().debug.total);
   expect(Math.abs(b - a2), 'depth drift after settling').toBeLessThan(1e-4);
+});
+
+// ---- node size and spread -------------------------------------------------------------------------------
+const setOpts = (page, scene, o) => page.evaluate(([scene, o]) => DJV.engineInstance.setSettings({ sceneOptions: { [scene]: o } }), [scene, o]);
+const framesNow = (page) => page.evaluate(() => DJV.engineInstance.getState().frames);
+async function framesAfter(page, n) {
+  const f = await framesNow(page);
+  await page.waitForFunction(([f, n]) => DJV.engineInstance.getState().frames > f + n, [f, n], { timeout: 90000 });
+}
+const lumGrid = async (page) => (await page.evaluate(() => DJV.engineInstance.probe({}))).lum;     // the 64 x 36 frame
+
+test('neural: Node size and Spread are options', async ({ page }) => {
+  await open(page, 'neural', 'ember');
+  const ids = await page.evaluate(() => DJV.scenes.neural.controls.map((c) => c.id));
+  expect(ids).toEqual(['density', 'growth', 'camera', 'nodeSize', 'spread']);
+  const spread = await page.evaluate(() => DJV.scenes.neural.controls.find((c) => c.id === 'spread'));
+  expect(spread.default).toBe(1);
+  expect(spread.max).toBeGreaterThanOrEqual(1.5);
+});
+
+test('neural: Node size makes the nodes visibly bigger (more bright pixels), and its value reaches the shader', async ({ page }) => {
+  await open(page, 'neural', 'ember');
+  await page.waitForFunction(() => (DJV.engineInstance.getState().debug.nodes || 0) > 700, null, { timeout: 90000 });
+  await setOpts(page, 'neural', { nodeSize: 0.5 });
+  await framesAfter(page, 6);
+  const small = await page.evaluate(() => DJV.engineInstance.getState().debug.pointScale);
+  const smallLum = await lumGrid(page);
+  await setOpts(page, 'neural', { nodeSize: 2.5 });
+  await framesAfter(page, 6);
+  const big = await page.evaluate(() => DJV.engineInstance.getState().debug.pointScale);
+  const bigLum = await lumGrid(page);
+  expect(big / small, 'point scale ratio').toBeCloseTo(5, 1);
+  const bright = (g) => g.filter((v) => v > 0.35).length;
+  // the bright pixels here are mostly pulses running along the lines, so only a clear rise is asked for
+  expect(bright(bigLum), `bright pixels ${bright(bigLum)} vs ${bright(smallLum)}`).toBeGreaterThan(bright(smallLum) * 1.15);
+  expect(page.errors).toEqual([]);
+});
+
+test('neural: Spread 1.5 takes all of the screen, 0.5 gathers the network into the middle', async ({ page }) => {
+  await open(page, 'neural', 'ember');
+  await page.waitForFunction(() => (DJV.engineInstance.getState().debug.nodes || 0) > 900, null, { timeout: 90000 });
+  const coverage = async () => {                                   // share of an 8 x 6 grid of cells that holds any light
+    const g = await lumGrid(page); let lit = 0;
+    for (let cy = 0; cy < 6; cy++) for (let cx = 0; cx < 8; cx++) {
+      let any = false;
+      for (let y = cy * 6; y < cy * 6 + 6 && !any; y++) for (let x = cx * 8; x < cx * 8 + 8; x++) if (g[y * 64 + x] > 0.06) { any = true; break; }
+      if (any) lit++;
+    }
+    return lit / 48;
+  };
+  const settled = (target) => page.waitForFunction((t) => Math.abs(DJV.engineInstance.getState().debug.spread - t) < 0.03, target, { timeout: 90000 });
+  await setOpts(page, 'neural', { spread: 0.5, camera: 0 });
+  await settled(0.5);
+  await framesAfter(page, 3);
+  const tight = await coverage();
+  await setOpts(page, 'neural', { spread: 1.5, camera: 0 });
+  await settled(1.5);
+  await framesAfter(page, 3);
+  const wide = await coverage();
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.spread)).toBeCloseTo(1.5, 1);
+  expect(wide, `coverage ${wide.toFixed(2)} at 1.5 vs ${tight.toFixed(2)} at 0.5`).toBeGreaterThanOrEqual(0.85);
+  expect(tight).toBeLessThanOrEqual(0.6);
+  expect(page.errors).toEqual([]);
+});
+
+test('murmuration: Node size is an option and makes each node bigger', async ({ page }) => {
+  await open(page, 'murmuration', 'ember');
+  const ids = await page.evaluate(() => DJV.scenes.murmuration.controls.map((c) => c.id));
+  expect(ids).toEqual(['flockSize', 'linkRadius', 'cohesion', 'nodeSize']);
+  await framesAfter(page, 10);
+  await setOpts(page, 'murmuration', { nodeSize: 0.4 });
+  await framesAfter(page, 6);
+  const small = await lumGrid(page);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.nodeSize)).toBeCloseTo(0.4, 3);
+  await setOpts(page, 'murmuration', { nodeSize: 3 });
+  await framesAfter(page, 6);
+  const big = await lumGrid(page);
+  expect(await page.evaluate(() => DJV.engineInstance.getState().debug.nodeSize)).toBeCloseTo(3, 3);
+  const bright = (g) => g.filter((v) => v > 0.35).length;
+  expect(bright(big), `bright pixels ${bright(big)} vs ${bright(small)}`).toBeGreaterThan(bright(small) * 2);
+  expect(page.errors).toEqual([]);
 });
