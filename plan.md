@@ -1,4 +1,4 @@
-# DJ Visuals: Plan
+# Music-viz: Plan
 
 Status: **draft for approval.** Nothing has been built. The repo is local only; no GitHub remote or push until the owner says so.
 

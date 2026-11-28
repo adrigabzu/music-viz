@@ -1,6 +1,10 @@
-# DJ Visuals
+# Music-viz
 
-Warm, audio-reactive visuals for DJ sets, made to be projected onto a wall. It listens to your computer's audio (for example Rekordbox or Spotify) or a microphone or audio input, and draws one of seven scenes that move with the music. No installation and no build step: it is plain HTML and JavaScript with three.js included in `vendor/`.
+**Music-viz generates visuals that are synced with music**, for example to project onto a wall during a DJ set. It listens to the sound your computer is playing (Rekordbox, Spotify, a browser tab...) or to a microphone, and draws one of seven scenes that move with the music: liquid light shows, a Mandelbrot dive, networks and flocks, and more. Warm palettes by default, with bright and dark modes, a fullscreen mode for projectors, and built-in flash safety.
+
+Try it live: <https://adrigabzu.github.io/music-viz/>
+
+No installation and no build step: it is plain HTML and JavaScript with three.js included in `vendor/`.
 
 ## Run it
 
@@ -9,7 +13,7 @@ Warm, audio-reactive visuals for DJ sets, made to be projected onto a wall. It l
 
        python3 -m http.server 8000
 
-3. **github.io hosting is deferred.** Nothing has been published; it happens only when the owner says so.
+3. **Or use the hosted copy** at <https://adrigabzu.github.io/music-viz/>. It is served over https, which is what the browser wants before it shares system audio.
 
 Chrome and Edge are the supported browsers. Firefox and Safari cannot capture system audio (use *Mic* there).
 
@@ -110,3 +114,7 @@ Headless runs use software rendering, so they check behaviour and look, not real
 ## Credits
 
 three.js r160 (MIT). The *Liquid light* flow solver follows the structure of Pavel Dobryakov's WebGL-Fluid-Simulation (MIT), written from scratch for this project. The network and flock scenes borrow ideas (distance-faded links, grab/repulse/bubble/push, random size and opacity, mixed shapes) from Vincent Garreau's particles.js; no code was copied.
+
+## Licence
+
+GNU General Public License v3.0 (see `LICENSE`). three.js r160 in `vendor/` is MIT (see `vendor/LICENSE-three.txt`).

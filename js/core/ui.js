@@ -48,7 +48,7 @@
 
     // ---------- markup ----------
     panel.innerHTML = `
-      <header><h1>DJ Visuals</h1><button type="button" id="btn-hide">Hide</button></header>
+      <header><h1>Music-viz</h1><button type="button" id="btn-hide">Hide</button></header>
       <section aria-labelledby="h-audio"><h2 id="h-audio">Audio</h2>
         <p id="audio-status" role="status">Not started</p>
         <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
@@ -89,7 +89,7 @@
 
     start.innerHTML = `
       <div class="start-inner">
-        <h1 id="start-title">DJ Visuals</h1>
+        <h1 id="start-title">Music-viz</h1>
         <p class="lede">Choose how the music reaches the visuals.</p>
         <button type="button" id="start-system" class="primary">Share system audio</button>
         <p class="hint" id="start-hint">Choose Entire screen (or a tab) and tick Share system audio.</p>
