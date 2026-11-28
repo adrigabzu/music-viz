@@ -45,20 +45,6 @@ Two routes work:
 
 The visuals only *analyse* the audio; they never play it back, so there is no echo or double sound.
 
-## Scenes
-
-| Key | Scene | What you see |
-|---|---|---|
-| `1` | **Lava lamp** | Glowing blobs in a warped flow with cell borders and an iridescent rim. |
-| `2` | **Liquid light** | A liquid light show in the manner of Bill Ham and the 1960s ballroom shows: a lamp shining through glass dishes of coloured liquid. Three layers of liquid, each with its own pattern size and drift direction, shaped after snapshots of real shows: big rounded lobes divided by thin dark seams, wrinkle ridges, pebbly foam beads, and glossy round drops (with a curved catch-light) and black ink specks on top, stirred gently by a fluid solver. Colours come from a high-contrast set built from the palette (a dark, a mid, a bright and the complementary colour), so lobes sit blue against orange or green against magenta instead of blending into one hue. On a bright screen (Lantern) the layers are stained glass lit from behind and overlaps multiply into deeper colour. On a dark screen each layer is its own round projector and the pools of light add up. The lamp has a hotspot, heat boils up bubbles that swell and pop (treble), a strong beat presses the glass and shoves the liquid outward, and **Backlight** blends in light seen through the liquid. Options: *Swirl*, *Fade*, *Flow*, *Projector lamp*, *Drops* (0 = none, the default, so the picture is just the lobed sheets; raised, glossy drops slide in from the edges, and the fluid solver only runs while there are drops), *Bubbles* (0 = none, the default. Raised, it brings bubbles that are born off screen and slide across, never popping up, and the small bright foam beads on the lobes; at 0 the lobes keep only a fine pebbly grain), *Glass press*, *Backlight* (set a part to 0 to switch it off) and *Colour contrast* (0 keeps close to the palette's own colours, 1 is the full complementary mix). |
-| `3` | **Kaleidoscopic bloom** | A mirrored, warped petal field. The mirror count changes only on a drop, breakdown or build. |
-| `4` | **Reaction-diffusion** | A Turing pattern (spots, stripes, coral) that drifts between regimes; bass seeds new growth. Needs float render targets (greyed out if missing). |
-| `5` | **Neural web** | A growing network of nodes and links with travelling pulses. After particles.js, a "hand" works it: *grab* (mids draw lines to it), *repulse* (a beat shoves nodes away), *bubble* (treble swells nearby nodes), *push* (a strong beat births four nodes). Your mouse is the hand while you move it; otherwise it wanders by itself. Options: *Node density*, *Growth rate*, *Camera drift*, *Node size* and *Network spread* (1.5 stretches the network over the whole screen, 0.5 gathers it in the middle). |
-| `6` | **Murmuration graph** | A 3D flock whose neighbours are linked by lines that fade with distance. Bass tightens it, treble scatters it, and the mouse parts it. Options: *Flock size*, *Link radius*, *Cohesion* and *Node size*. |
-| `7` | **Mandelbrot zoom** | An endless dive into the Mandelbrot set: smooth colour, inked filaments, a slow turn of the view, and a zoom that only ever goes inward. It dives from the whole set into one of its own small copies (there are four, *valley*, *cleft*, *coast* and *garland*, each reached through dense spiral terrain), which looks like the whole set again, and dissolves into the next dive over about seven seconds, so there is no zoom-out and no visible reset. Beats thump the zoom forward, a drop or breakdown pushes it, and the colours flow through the palette on their own. Options: *Zoom speed* (0 holds still), *Colour flow*, *Detail*. |
-
-The **Liquid light overlay** (`L`) is an optional post effect over any scene (a faint refraction plus a warm thin-film sheen, as if the picture were projected through a film of liquid). It needs Medium or High quality.
-
 ## Controls
 
 The control panel is hidden in fullscreen and wakes when you move the mouse. Cursor and panel hide after 3 seconds of no movement.
