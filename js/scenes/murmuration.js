@@ -79,11 +79,17 @@
     scene.add(lines); scene.add(points);
   }
 
+  // The camera's own basis (right, up, and forward = the negative of its back axis) for keeping the flock in the picture.
+  function viewOf(cam) {
+    const e = cam.matrixWorld.elements;
+    return DJV.frustumKeep.makeView([e[12], e[13], e[14]], [e[0], e[1], e[2]], [e[4], e[5], e[6]], [-e[8], -e[9], -e[10]], cam.fov, cam.aspect);
+  }
+
   // One flock step. dt is clamped by the caller. The neighbour search is staggered: each boid refreshes its
   // flocking accelerations and link partners every third frame (a third of the flock per frame); roost pull,
   // scatter, the mouse and integration run for every boid every frame, and link endpoints and opacity are
   // recomputed from current positions every frame, so nothing looks stale.
-  function step(dt, s, o, k, radii) {
+  function step(dt, s, o, k, radii, view) {
     const { pos, vel, heat, nb, acc, partners, pcount } = st;
     const n = st.n;
     const cohesion = (o.cohesion === undefined ? 0.5 : o.cohesion) + 0.55 * Math.min(1.2, s.bass * k);   // bass tightens
@@ -164,6 +170,7 @@
       vx *= target / sp; vy *= target / sp; vz *= target / sp;
       vel[i3] = vx; vel[i3 + 1] = vy; vel[i3 + 2] = vz;
       pos[i3] = px + vx * dt; pos[i3 + 1] = py + vy * dt; pos[i3 + 2] = pz + vz * dt;
+      if (view) DJV.frustumKeep.keep(pos, vel, i3, view, dt);   // always in the picture, whatever the camera angle or aspect
       cx += pos[i3]; cy += pos[i3 + 1]; cz += pos[i3 + 2];
     }
     st.cx = cx / n; st.cy = cy / n; st.cz = cz / n;
@@ -201,7 +208,9 @@
         },
       });
       build(ctx);
-      for (let i = 0; i < 60; i++) step(1 / 30, { bass: 0.3, treble: 0.1, energy: 0.4, swell: 0 }, {}, 1, ROOST);
+      camera.lookAt(0, 0, 0); camera.updateMatrixWorld(true);
+      const first = viewOf(camera);
+      for (let i = 0; i < 60; i++) step(1 / 30, { bass: 0.3, treble: 0.1, energy: 0.4, swell: 0 }, {}, 1, ROOST, first);
     },
 
     resize(w, h) { if (camera) { camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); } },
@@ -230,7 +239,7 @@
         else st.handOn = false;
       }
 
-      step(h, s, o, k, ROOST);
+      step(h, s, o, k, ROOST, viewOf(camera));
 
       st.spreadCd -= h;
       if (st.spreadCd <= 0) {             // mean distance from the flock's centre (a debug and test aid)
@@ -241,6 +250,16 @@
           sum += Math.sqrt(dx * dx + dy * dy + dz * dz); cnt++;
         }
         ctx.debug.spread = sum / Math.max(1, cnt);
+        // share of the flock outside the picture (a test aid): projected with the camera's own basis
+        const e = camera.matrixWorld.elements, th = Math.tan((camera.fov * Math.PI) / 360), ta = th * camera.aspect;
+        let off = 0, tot = 0;
+        for (let i = 0; i < st.n; i += 3) {
+          const dx = st.pos[i * 3] - e[12], dy = st.pos[i * 3 + 1] - e[13], dz = st.pos[i * 3 + 2] - e[14];
+          const zc = -(dx * e[8] + dy * e[9] + dz * e[10]), xc = dx * e[0] + dy * e[1] + dz * e[2], yc = dx * e[4] + dy * e[5] + dz * e[6];
+          if (zc <= 0.1 || Math.abs(xc) > zc * ta || Math.abs(yc) > zc * th) off++;
+          tot++;
+        }
+        ctx.debug.offscreen = off / Math.max(1, tot);
       }
 
       const additive = look.additive;

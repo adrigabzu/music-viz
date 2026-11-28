@@ -425,3 +425,31 @@ test('murmuration: Node size is an option and makes each node bigger', async ({ 
   expect(bright(big), `bright pixels ${bright(big)} vs ${bright(small)}`).toBeGreaterThan(bright(small) * 2);
   expect(page.errors).toEqual([]);
 });
+
+// ---- the flock stays in the picture ---------------------------------------------------------------------
+async function holdScatter(page, ms) {                      // treble high the whole time: the hardest case for a flock
+  await page.evaluate(() => {
+    const real = DJV.audio.sample; let n = 0;
+    DJV.audio.sample = (dt, sens) => { const o = real(dt, sens); n++; o.signals.treble = 1.2; o.signals.energy = 1; o.signals.onset = n % 40 < 8 ? 1 : 0; return o; };
+  });
+  await page.waitForTimeout(ms);
+}
+for (const [label, size] of [['landscape', { width: 960, height: 540 }], ['portrait', { width: 450, height: 800 }]]) {
+  test(`murmuration: the flock never leaves the picture, even with treble held high (${label})`, async ({ page }) => {
+    test.setTimeout(240000);
+    await open(page, 'murmuration', 'ember', size);
+    await page.waitForFunction(() => 'offscreen' in DJV.engineInstance.getState().debug, null, { timeout: 60000 });
+    await page.evaluate(() => DJV.engineInstance.setSettings({ quality: 'low' }));
+    await holdScatter(page, 6000);
+    let worst = 0, samples = 0;
+    for (let i = 0; i < 25; i++) {
+      const f = await framesNow(page);
+      await page.waitForFunction((f) => DJV.engineInstance.getState().frames > f + 6, f, { timeout: 90000 });
+      worst = Math.max(worst, await page.evaluate(() => DJV.engineInstance.getState().debug.offscreen));
+      samples++;
+    }
+    expect(samples).toBe(25);
+    expect(worst, `largest share of the flock outside the picture: ${(worst * 100).toFixed(1)}%`).toBeLessThanOrEqual(0.01);
+    expect(page.errors).toEqual([]);
+  });
+}
