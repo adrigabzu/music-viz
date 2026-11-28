@@ -37,7 +37,7 @@ const CENTRE = []; for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.05, 0
 test('liquidlight: exposes its rig, shape and colour controls', async ({ page }) => {
   await open(page, 'dusk');
   const ids = await page.evaluate(() => DJV.scenes.liquidlight.controls.map((c) => c.id));
-  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'bubbles', 'press', 'backlight', 'contrast']);
+  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'drops', 'bubbles', 'press', 'backlight', 'contrast']);
 });
 
 test('lamp: the projector hotspot dims the corners relative to the centre, and 0 leaves the field flat', async ({ page }) => {
@@ -87,8 +87,27 @@ test('bubbles: the bubble-like foam beads belong to the Bubbles slider (off by d
   expect(page.errors).toEqual([]);
 });
 
-test('slide-in: after the first fill, every new drop is born on the edge its layer drifts in from', async ({ page }) => {
-  await open(page, 'dusk', { flow: 1 });
+test('drops: none by default (just the lobed sheets), and the fluid solver stops once the old dye has faded', async ({ page }) => {
+  await open(page, 'dusk', { fade: 1 });                       // fade 1 clears the dye quickly
+  await page.evaluate(() => DJV.audio.start('demo'));
+  expect(await page.evaluate(() => DJV.scenes.liquidlight.controls.find((c) => c.id === 'drops').default)).toBe(0);
+  await framesLater(page, 40);
+  expect((await debug(page)).spawns, 'no drops are ever born by default').toBe(0);
+  let last = -1, stopped = false;
+  for (let i = 0; i < 90 && !stopped; i++) {
+    await page.waitForTimeout(1500);
+    const steps = (await debug(page)).solverSteps;
+    stopped = steps === last; last = steps;
+  }
+  expect(stopped, 'the solver kept running with no drops').toBe(true);
+  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { fade: 1, drops: 1 } } }));
+  await framesLater(page, 10);
+  expect((await debug(page)).solverSteps, 'the solver resumes when drops are raised').toBeGreaterThan(last);
+  expect(page.errors).toEqual([]);
+});
+
+test('slide-in: with Drops raised, every new drop is born on the edge its layer drifts in from', async ({ page }) => {
+  await open(page, 'dusk', { flow: 1, drops: 1 });
   await page.evaluate(() => DJV.audio.start('demo'));
   await page.waitForFunction(() => (DJV.engineInstance.getState().debug.spawns || 0) > 12, null, { timeout: 90000 });
   const d = await debug(page);

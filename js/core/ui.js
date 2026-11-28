@@ -54,11 +54,10 @@
         <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
         <div class="seg" id="source-seg">
           <button type="button" data-source="system">System</button>
-          <button type="button" data-source="input">Input</button>
+          <button type="button" data-source="input">Mic</button>
           <button type="button" data-source="flow">Flow only</button>
           <button type="button" data-source="demo">Demo</button>
         </div>
-        <select id="input-select" aria-label="Input device" hidden></select>
         ${sliderHtml(SLIDERS[0], 'id="ctl-sensitivity"')}
       </section>
       <section aria-labelledby="h-scene"><h2 id="h-scene">Scene</h2>
@@ -94,18 +93,14 @@
         <p class="lede">Choose how the music reaches the visuals.</p>
         <button type="button" id="start-system" class="primary">Share system audio</button>
         <p class="hint" id="start-hint">Choose Entire screen (or a tab) and tick Share system audio.</p>
-        <button type="button" id="start-input">Input device</button>
-        <div id="start-input-row" class="row" hidden>
-          <select id="start-input-select" aria-label="Input device"></select>
-          <button type="button" id="start-input-go">Start listening</button>
-        </div>
+        <button type="button" id="start-input">Mic</button>
         <button type="button" id="start-flow">Flow only, no audio</button>
         <button type="button" id="start-demo" class="quiet">Demo audio</button>
         <p id="start-msg" role="alert"></p>
       </div>`;
 
     if (/firefox|safari/i.test(navigator.userAgent) && !/chrome|chromium|edg/i.test(navigator.userAgent)) {
-      $('#start-hint').textContent = 'This browser cannot share system audio. Use Input device, or Flow only.';
+      $('#start-hint').textContent = 'This browser cannot share system audio. Use Mic, or Flow only.';
     }
 
     // ---------- settings plumbing ----------
@@ -188,11 +183,6 @@
     $('#ctl-quality').addEventListener('change', (e) => apply({ quality: e.target.value }));
 
     // ---------- audio source ----------
-    async function fillInputs(select) {
-      const inputs = await DJV.audio.listInputs();
-      select.innerHTML = inputs.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
-      return inputs.length;
-    }
     async function startSource(kind, opts) {
       const r = await DJV.audio.start(kind, opts);
       if (r.ok) { engine.setSettings({ source: kind }); return true; }
@@ -202,23 +192,8 @@
     $('#start-system').addEventListener('click', async () => { if (await startSource('system')) closeStart(); });
     $('#start-flow').addEventListener('click', async () => { if (await startSource('flow')) closeStart(); });
     $('#start-demo').addEventListener('click', async () => { if (await startSource('demo')) closeStart(); });
-    $('#start-input').addEventListener('click', async () => {
-      const n = await fillInputs($('#start-input-select'));
-      if (!n) { $('#start-msg').textContent = 'No audio input was found. Plug in a device or choose Flow only.'; return; }
-      $('#start-input-row').hidden = false; $('#start-input-select').focus();
-    });
-    $('#start-input-go').addEventListener('click', async () => {
-      if (await startSource('input', { deviceId: $('#start-input-select').value })) closeStart();
-    });
-    $$('#source-seg [data-source]').forEach((b) => b.addEventListener('click', async () => {
-      const kind = b.dataset.source;
-      if (kind === 'input') {
-        const sel = $('#input-select');
-        if (sel.hidden) { const n = await fillInputs(sel); if (!n) return; sel.hidden = false; return; }
-        await startSource('input', { deviceId: sel.value });
-      } else await startSource(kind);
-    }));
-    $('#input-select').addEventListener('change', (e) => startSource('input', { deviceId: e.target.value }));
+    $('#start-input').addEventListener('click', async () => { if (await startSource('input')) closeStart(); });
+    $$('#source-seg [data-source]').forEach((b) => b.addEventListener('click', () => startSource(b.dataset.source)));
 
     DJV.bus.on('audio:status', (s) => {
       const el = $('#audio-status');

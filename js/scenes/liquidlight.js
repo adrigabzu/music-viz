@@ -181,7 +181,7 @@
       // m is how much of this layer's projector reaches this pixel (1 = the whole screen, as before).
       vec3 sheetAdd(vec3 c, Field F, float m) {
         float a = F.a * m;
-        vec3 body = pow(F.col, vec3(1.1)) * 0.95 * (1.0 - 0.75 * F.edge);
+        vec3 body = pow(F.col, vec3(1.1)) * 0.95 * (1.0 - 0.75 * F.edge) * (1.0 + 0.18 * uPulse);   // the bass brightens the lobes
         c += F.col * F.halo * m * 0.13 * uGlow;
         c = mix(c, body, a * 0.92);
         return c + mix(uRamp[4], uAccent, uAccentAmt * 0.5) * F.rim * m * (0.22 + 0.16 * uPulse);
@@ -481,6 +481,7 @@
   // ---------- the hand that drops the liquid ----------
   function emit(dt, s, look, o, k) {
     const flow = o.flow === undefined ? 0.6 : o.flow;
+    const dropsAmt = o.drops === undefined ? 0 : o.drops;      // 0: no drops at all, just the lobed sheets
     st.contrast = o.contrast === undefined ? 0.7 : o.contrast;
     st.cols = contrastCols(look, st.contrast);
     const calmF = 1 - 0.7 * st.calm;
@@ -509,14 +510,14 @@
     // Drops: big and slow for bass, medium for mids, fine specks for treble.
     const rate = [(1.0 + 2.2 * bass), (3.2 + 3.2 * mid), (6.0 + 9.0 * treb)];
     for (let i = 0; i < LAYERS; i++) {
-      st.acc[i] = Math.min(4, st.acc[i] + dt * rate[i] * flow * calmF * 1.3);
+      st.acc[i] = Math.min(4, st.acc[i] + dt * rate[i] * flow * calmF * 1.3 * dropsAmt);
       for (let n = 0; n < 2 && st.acc[i] >= 1; n++, st.acc[i] -= 1) drop(i, look);
     }
 
     // Beats send in a short string of drops along one edge, which slide in together.
     st.onsetCd -= dt;
     const on = Math.min(1.2, s.onset * k);
-    if (on > 0.3 && st.onsetCd <= 0) {
+    if (dropsAmt > 0.01 && on > 0.3 && st.onsetCd <= 0) {
       st.onsetCd = 0.22;
       const layer = Math.random() < 0.5 ? 0 : 1, at = rnd(0.15, 0.85);
       const [ex, ey] = entry(layer, at), horizontal = ey === 0 || ey === 1;
@@ -541,7 +542,7 @@
     }
 
     // Sections: a drop sends a wave of drops in along the edges.
-    if (s.section === 'drop') {
+    if (s.section === 'drop' && dropsAmt > 0.01) {
       st.calm = 0;
       for (let i = 0; i < 8; i++) drop(i % LAYERS, look, undefined, undefined, 1.2);
     } else if (s.section === 'breakdown') st.calm = 1;
@@ -598,6 +599,7 @@
       { id: 'fade', label: 'Fade', min: 0, max: 1, default: 0.3 },
       { id: 'flow', label: 'Flow', min: 0, max: 1, default: 0.6 },
       { id: 'lamp', label: 'Projector lamp', min: 0, max: 1, default: 0.5 },
+      { id: 'drops', label: 'Drops', min: 0, max: 1, default: 0 },
       { id: 'bubbles', label: 'Bubbles', min: 0, max: 1, default: 0 },
       { id: 'press', label: 'Glass press', min: 0, max: 1, default: 0.5 },
       { id: 'backlight', label: 'Backlight', min: 0, max: 1, default: 0.3 },
@@ -644,7 +646,7 @@
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
         off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
         bub: DJV.bubbles.create({ max: 16 }), bubSeen: 0, bubOnScreen: 0,
-        spawns: 0, spawnEdgeMax: 0, filling: false, contrast: 0.7, cols: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]], pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
+        spawns: 0, spawnEdgeMax: 0, filling: false, quiet: 0, solverSteps: 0, contrast: 0.7, cols: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]], pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
       };
     },
 
@@ -662,18 +664,23 @@
       if (ctx.tier !== tierName && TIERS[ctx.tier]) { tierName = ctx.tier; buildTargets(); warmed = false; }
       const k = 0.4 + 1.2 * (s.reactivity === undefined ? 0.3 : s.reactivity);
       const h = Math.min(dt, 1 / 30);
-      if (!warmed) { warmed = true; st.pre = 90; }
+      // Drops are the only thing the fluid solver draws. With none, it is skipped once the old dye has faded
+      // below sight, which makes the default scene much cheaper.
+      const drops = o.drops === undefined ? 0 : o.drops;
+      const dissipation = 0.06 + 0.6 * (o.fade === undefined ? 0.3 : o.fade);
+      if (drops > 0.01) st.quiet = 0; else st.quiet += h;
+      const solving = drops > 0.01 || st.quiet < 3.7 / dissipation;
+      if (!warmed) { warmed = true; st.pre = drops > 0.01 ? 90 : 0; }
       if (st.pre > 0) {                    // pre-roll so the first frames are not an empty field, a slice per frame
         const calmSig = { bass: 0.35, mid: 0.4, treble: 0.2, energy: 0.4, onset: 0, swell: 0.2, section: null };
         const n = Math.min(st.pre, 15);
         st.filling = true;
-        for (let i = 0; i < n; i++) { emit(1 / 30, calmSig, look, o, k); flushSplats(); step(1 / 30, o); }
+        for (let i = 0; i < n; i++) { emit(1 / 30, calmSig, look, o, k); flushSplats(); step(1 / 30, o); st.solverSteps++; }
         st.filling = false;
         st.pre -= n;
       }
       emit(h, s, look, o, k);
-      flushSplats();
-      step(h, o);
+      if (solving) { flushSplats(); step(h, o); st.solverSteps++; } else queue.length = 0;
 
       const u = mats.display.uniforms;
       u.uBg.value.set(look.bg[0], look.bg[1], look.bg[2]);
@@ -720,7 +727,7 @@
       u.uPressAmt.value = st.pressAmt;
       u.uPressPos.value.set(st.pressPos[0], st.pressPos[1]);
       const dbg = ctx.debug;
-      dbg.bubbles = bs.length; dbg.bubblesBorn = st.bub.total; dbg.bubbleBirthsOnScreen = st.bubOnScreen; dbg.presses = st.presses; dbg.spawns = st.spawns; dbg.spawnEdgeMax = st.spawnEdgeMax;
+      dbg.bubbles = bs.length; dbg.bubblesBorn = st.bub.total; dbg.bubbleBirthsOnScreen = st.bubOnScreen; dbg.presses = st.presses; dbg.solverSteps = st.solverSteps; dbg.spawns = st.spawns; dbg.spawnEdgeMax = st.spawnEdgeMax;
     },
 
     render(ctx, target) {

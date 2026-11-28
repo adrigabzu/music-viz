@@ -97,7 +97,7 @@ test('liquidlight: is selectable with the 2 hotkey and exposes its controls', as
   await page.keyboard.press('2');
   await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'liquidlight');
   const ids = await page.evaluate(() => DJV.scenes.liquidlight.controls.map((c) => c.id));
-  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'bubbles', 'press', 'backlight', 'contrast']);
+  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'drops', 'bubbles', 'press', 'backlight', 'contrast']);
 });
 
 // Kaleido: the mirror-segment count may only change on a section event, never mid-phrase.

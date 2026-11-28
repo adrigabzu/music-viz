@@ -11,14 +11,14 @@ Warm, audio-reactive visuals for DJ sets, made to be projected onto a wall. It l
 
 3. **github.io hosting is deferred.** Nothing has been published; it happens only when the owner says so.
 
-Chrome and Edge are the supported browsers. Firefox and Safari cannot capture system audio (use *Input device* there).
+Chrome and Edge are the supported browsers. Firefox and Safari cannot capture system audio (use *Mic* there).
 
 ## Start screen: pick where the sound comes from
 
 | Button | What it does |
 |---|---|
 | **Share system audio** | Captures what the computer is playing (Rekordbox, Spotify, a browser tab...). |
-| **Input device** | Uses a microphone, an audio interface, or a virtual cable such as VB-Cable. |
+| **Mic** | Listens to the computer's default microphone or input (an audio interface or a virtual cable such as VB-Cable counts if it is the default input). One click, no menu. |
 | **Flow only** | No audio at all: the visuals drift on their own rhythm. |
 | **Demo** | A silent synthetic set (kick, hats, pad, a breakdown), to try the scenes without any music. |
 
@@ -37,7 +37,7 @@ In the browser's share dialog choose **Entire screen** and tick **Share system a
 Two routes work:
 
 - **Share system audio** with Rekordbox playing through your normal output. Simplest.
-- **Input device** when you want the visuals to follow a specific feed: send Rekordbox's output (or your mixer's) to a virtual cable such as VB-Cable, and pick that cable under *Input device*. A DJ audio interface or a mic shows up the same way.
+- **Mic** when you want the visuals to follow a specific feed: send Rekordbox's output (or your mixer's) to a virtual cable such as VB-Cable and make that cable the computer's default input (Mic takes the default input; there is no menu). A DJ audio interface or a real microphone works the same way.
 
 The visuals only *analyse* the audio; they never play it back, so there is no echo or double sound.
 
@@ -46,7 +46,7 @@ The visuals only *analyse* the audio; they never play it back, so there is no ec
 | Key | Scene | What you see |
 |---|---|---|
 | `1` | **Lava lamp** | Glowing blobs in a warped flow with cell borders and an iridescent rim. |
-| `2` | **Liquid light** | A liquid light show in the manner of Bill Ham and the 1960s ballroom shows: a lamp shining through glass dishes of coloured liquid. Three layers of liquid, each with its own pattern size and drift direction, shaped after snapshots of real shows: big rounded lobes divided by thin dark seams, wrinkle ridges, pebbly foam beads, and glossy round drops (with a curved catch-light) and black ink specks on top, stirred gently by a fluid solver. Colours come from a high-contrast set built from the palette (a dark, a mid, a bright and the complementary colour), so lobes sit blue against orange or green against magenta instead of blending into one hue. On a bright screen (Lantern) the layers are stained glass lit from behind and overlaps multiply into deeper colour. On a dark screen each layer is its own round projector and the pools of light add up. The lamp has a hotspot, heat boils up bubbles that swell and pop (treble), a strong beat presses the glass and shoves the liquid outward, and **Backlight** blends in light seen through the liquid. Options: *Swirl*, *Fade*, *Flow*, *Projector lamp*, *Bubbles* (0 = none, the default. Raised, it brings bubbles that are born off screen and slide across, never popping up, and the small bright foam beads on the lobes; at 0 the lobes keep only a fine pebbly grain), *Glass press*, *Backlight* (set a part to 0 to switch it off) and *Colour contrast* (0 keeps close to the palette's own colours, 1 is the full complementary mix). |
+| `2` | **Liquid light** | A liquid light show in the manner of Bill Ham and the 1960s ballroom shows: a lamp shining through glass dishes of coloured liquid. Three layers of liquid, each with its own pattern size and drift direction, shaped after snapshots of real shows: big rounded lobes divided by thin dark seams, wrinkle ridges, pebbly foam beads, and glossy round drops (with a curved catch-light) and black ink specks on top, stirred gently by a fluid solver. Colours come from a high-contrast set built from the palette (a dark, a mid, a bright and the complementary colour), so lobes sit blue against orange or green against magenta instead of blending into one hue. On a bright screen (Lantern) the layers are stained glass lit from behind and overlaps multiply into deeper colour. On a dark screen each layer is its own round projector and the pools of light add up. The lamp has a hotspot, heat boils up bubbles that swell and pop (treble), a strong beat presses the glass and shoves the liquid outward, and **Backlight** blends in light seen through the liquid. Options: *Swirl*, *Fade*, *Flow*, *Projector lamp*, *Drops* (0 = none, the default, so the picture is just the lobed sheets; raised, glossy drops slide in from the edges, and the fluid solver only runs while there are drops), *Bubbles* (0 = none, the default. Raised, it brings bubbles that are born off screen and slide across, never popping up, and the small bright foam beads on the lobes; at 0 the lobes keep only a fine pebbly grain), *Glass press*, *Backlight* (set a part to 0 to switch it off) and *Colour contrast* (0 keeps close to the palette's own colours, 1 is the full complementary mix). |
 | `3` | **Kaleidoscopic bloom** | A mirrored, warped petal field. The mirror count changes only on a drop, breakdown or build. |
 | `4` | **Reaction-diffusion** | A Turing pattern (spots, stripes, coral) that drifts between regimes; bass seeds new growth. Needs float render targets (greyed out if missing). |
 | `5` | **Neural web** | A growing network of nodes and links with travelling pulses. After particles.js, a "hand" works it: *grab* (mids draw lines to it), *repulse* (a beat shoves nodes away), *bubble* (treble swells nearby nodes), *push* (a strong beat births four nodes). Your mouse is the hand while you move it; otherwise it wanders by itself. Options: *Node density*, *Growth rate*, *Camera drift*, *Node size* and *Network spread* (1.5 stretches the network over the whole screen, 0.5 gathers it in the middle). |

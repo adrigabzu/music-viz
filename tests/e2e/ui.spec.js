@@ -21,6 +21,29 @@ test('start overlay offers four sources; Flow only closes it and shows the flowi
   expect(page.errors).toEqual([]);
 });
 
+test('the input option is called Mic and has no drop-down: one click starts listening to the default microphone', async ({ page }) => {
+  await boot(page);
+  await expect(page.locator('#start-input')).toHaveText('Mic');
+  await expect(page.locator('[data-source="input"]')).toHaveText('Mic');
+  for (const id of ['start-input-select', 'start-input-go', 'start-input-row', 'input-select']) await expect(page.locator('#' + id), id + ' should be gone').toHaveCount(0);
+  await page.evaluate(() => { window.__states = []; DJV.bus.on('audio:status', (s) => window.__states.push(s.state + ':' + s.label)); });
+  await page.click('#start-input');                       // the fake device stands in for the microphone
+  await expect(page.locator('#start')).toBeHidden();
+  // the fake microphone is silent, so the app soon falls back to Flow; what matters is that it connected
+  expect(await page.evaluate(() => window.__states.some((s) => s.startsWith('live:Fake')))).toBe(true);
+  expect((await settings(page)).source).toBe('input');
+  expect(page.errors).toEqual([]);
+});
+
+test('the Mic button in the panel switches to the microphone in one click too', async ({ page }) => {
+  await boot(page); await page.click('#start-flow');
+  await page.evaluate(() => { window.__states = []; DJV.bus.on('audio:status', (s) => window.__states.push(s.state + ':' + s.label)); });
+  await page.click('[data-source="input"]');
+  await page.waitForFunction(() => window.__states.some((s) => s.startsWith('live:Fake')));
+  expect((await settings(page)).source).toBe('input');
+  await expect(page.locator('select[aria-label="Input device"]')).toHaveCount(0);
+});
+
 test('B cycles brightness modes dusk -> ember -> lantern -> dusk', async ({ page }) => {
   await boot(page); await page.click('#start-flow');
   const seen = [];

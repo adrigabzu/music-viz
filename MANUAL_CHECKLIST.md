@@ -15,7 +15,7 @@ Things the headless test browser cannot check. Tick them off on the real laptop,
 ## 2. Microphone and input device
 
 - [ ] Microphone permission: does Chrome remember it on `file://`, or ask on every start? (If it asks every time, use the local-server route in the README.)
-- [ ] **Input device** lists your DJ interface or the virtual cable (e.g. VB-Cable) by name and follows it.
+- [ ] **Mic** (one click, no menu) listens to the computer's default input: your DJ interface, the virtual cable (e.g. VB-Cable) or the built-in microphone, whichever you set as the default in the system sound settings.
 - [ ] Unplugging the device mid-set drops to Flow cleanly.
 
 ## 3. Display and projector
