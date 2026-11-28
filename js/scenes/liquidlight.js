@@ -107,6 +107,7 @@
       uniform vec2 uPressPos;
       uniform vec3 uDish[3];
       uniform int uNB;
+      uniform vec3 uCols[4];
       uniform vec4 uBub[16];
 
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -117,52 +118,79 @@
 
       vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 19.19)); }
 
-      // A full-screen sheet of liquid at one pattern size: soft-edged patches of smoothly varying colour,
-      // each crossed by fine curved cell lines. Clear gaps let the sheets beneath show through.
+      // A full-screen sheet of liquid, in the manner of the real shows: big rounded lobes divided by thin dark
+      // seams, a bright lip just inside each seam, concentric wrinkle ridges in some lobes, pebbly foam beads
+      // along the seams (and all over some lobes), each lobe its own colour from a high-contrast set. Lobes
+      // that are left clear let the sheets beneath show through.
       struct Field { vec3 col; float a, edge, rim, halo; };
-      Field sheet(vec2 q, vec2 off, float scale, float seed, float cov, vec3 c0, vec3 c1) {
-        vec2 p = q * scale + off;
-        p += (vec2(vn(p * 0.8 + seed + uTime * 0.03), vn(p * 0.8 + seed + 7.1 - uTime * 0.025)) - 0.5) * (1.0 + 0.6 * uPulse);
-        float n = 0.55 * vn(p + seed) + 0.3 * vn(p * 2.1 + seed * 1.3 + 3.0) + 0.15 * vn(p * 4.3 + seed * 0.7);
-        float th = mix(0.62, 0.4, cov);
-        float w = max(fwidth(n), 0.002);
-        Field F;
-        F.a = smoothstep(th - w, th + w, n);
-        F.rim = F.a * (1.0 - smoothstep(th, th + 0.045, n));
-        F.halo = (1.0 - F.a) * smoothstep(th - 0.12, th, n);
-        F.col = mix(c0, c1, smoothstep(0.3, 0.7, vn(p * 0.5 + seed + 9.0)));
-        F.col = mix(F.col, uAccent, step(1.0 - uAccentAmt * 0.35, vn(p * 0.9 + seed + 20.0)) * 0.9);
-        // fine cell lines (Worley border), warped by the same flow
-        vec2 pc = p * 2.6, ip = floor(pc), fp = fract(pc);
-        float d1 = 8.0, d2 = 8.0;
+      struct Cell { float d1, d2; vec2 id; };
+      Cell worley(vec2 p, float seed, float wob) {
+        vec2 ip = floor(p), fp = fract(p);
+        Cell c; c.d1 = 8.0; c.d2 = 8.0; c.id = vec2(0.0);
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
           vec2 g = vec2(float(x), float(y));
-          vec2 o = 0.5 + 0.5 * sin(uTime * 0.25 + 6.2831 * h22(ip + g + seed));
+          vec2 o = 0.5 + wob * sin(uTime * 0.2 + 6.2831 * h22(ip + g + seed));
           float d = length(g + o - fp);
-          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+          if (d < c.d1) { c.d2 = c.d1; c.d1 = d; c.id = ip + g; } else if (d < c.d2) c.d2 = d;
         }
-        F.edge = 1.0 - smoothstep(0.0, 0.07, d2 - d1);
+        return c;
+      }
+      // One of the four contrast colours; pair 0/1/2 prefers (dark, mid) / (mid, complement) / (bright, complement).
+      vec3 pickCol(float x, int pair) {
+        int i = int(floor(fract(x) * 2.0));
+        int k = pair == 0 ? i : pair == 1 ? 1 + 2 * i : 2 + i;
+        return uCols[k > 3 ? 3 : k];
+      }
+      Field sheet(vec2 q, vec2 off, float scale, float seed, float cov, int pair) {
+        vec2 p = q * scale + off;
+        p += (vec2(vn(p * 0.8 + seed + uTime * 0.03), vn(p * 0.8 + seed + 7.1 - uTime * 0.025)) - 0.5) * (1.0 + 0.6 * uPulse);
+        p += (vec2(vn(p * 3.1 + seed), vn(p * 3.1 + seed + 4.7)) - 0.5) * 0.3;          // wavy outlines
+        Cell c = worley(p, seed, 0.42);
+        float e = 0.5 * (c.d2 - c.d1);                                                  // distance to the seam
+        float h = h21(c.id + seed), h2 = h21(c.id * 1.7 + seed + 3.0), h3 = h21(c.id * 2.3 + seed + 8.0), h4 = h21(c.id * 3.1 + seed + 13.0);
+        float w = max(fwidth(e), 0.002);
+        Field F;
+        F.a = step(h2, cov) * smoothstep(0.0, w * 2.0 + 0.004, e);
+        F.edge = 1.0 - smoothstep(0.012, 0.045, e);
+        F.rim = F.a * smoothstep(0.045, 0.06, e) * (1.0 - smoothstep(0.06, 0.12, e));
+        F.halo = (1.0 - F.a) * (1.0 - smoothstep(0.0, 0.2, e)) * 0.6;
+        // colour: darker at the lobe's edge, lighter toward its core, from two colours of the contrast set
+        vec3 ca = pickCol(h, pair), cb = uCols[int(floor(fract(h3 * 3.7) * 4.0)) % 4];
+        float core = smoothstep(0.03, 0.34, e);
+        vec3 col = mix(ca * 0.72, cb, core * (0.35 + 0.65 * h4));
+        col = mix(col, uAccent, step(1.0 - uAccentAmt * 0.35, h4) * 0.9);
+        // concentric wrinkle ridges in some lobes
+        float ridges = smoothstep(0.86, 0.97, sin(e * 62.0 + h * 6.2831)) * step(0.5, h3) * smoothstep(0.05, 0.12, e);
+        col *= 1.0 - 0.45 * ridges;
+        // foam: small bright beads with a dark lip, dense along the seams, everywhere in foamy lobes
+        Cell f = worley(p * 9.0 + 3.3, seed + 9.0, 0.38);
+        float bead = 1.0 - smoothstep(0.16, 0.27, f.d1);
+        float lip = smoothstep(0.26, 0.31, f.d1) * (1.0 - smoothstep(0.31, 0.4, f.d1));
+        float foam = mix(1.0 - smoothstep(0.03, 0.22, e), 1.0, step(0.7, h4)) * 0.9;
+        col = col * (1.0 - 0.3 * lip * foam) + (col * 0.5 + 0.2) * bead * foam * 0.5;
+        F.col = clamp(col, 0.0, 1.0);
         return F;
       }
+
       // m is how much of this layer's projector reaches this pixel (1 = the whole screen, as before).
       vec3 sheetAdd(vec3 c, Field F, float m) {
         float a = F.a * m;
-        vec3 body = pow(F.col, vec3(1.3)) * 0.72 * (1.0 - 0.2 * F.edge);
+        vec3 body = pow(F.col, vec3(1.1)) * 0.95 * (1.0 - 0.75 * F.edge);
         c += F.col * F.halo * m * 0.13 * uGlow;
-        c = mix(c, body, a * 0.72);
-        return c + mix(uRamp[4], uAccent, uAccentAmt * 0.5) * F.rim * m * (0.3 + 0.2 * uPulse);
+        c = mix(c, body, a * 0.92);
+        return c + mix(uRamp[4], uAccent, uAccentAmt * 0.5) * F.rim * m * (0.22 + 0.16 * uPulse);
       }
       vec3 sheetGlass(vec3 c, Field F, float m) {
         float a = F.a * m;
-        c *= mix(vec3(1.0), pow(F.col, vec3(1.1)) * 1.1, a * 0.55);
-        c *= 1.0 - 0.12 * F.edge * a;
+        c *= mix(vec3(1.0), mix(vec3(1.0), F.col, 0.8) * 1.12, a * 0.5);
+        c *= 1.0 - 0.32 * F.edge * F.a * m;
         c *= 1.0 - 0.07 * F.halo * m;
-        return c * (1.0 - 0.36 * F.rim * m);
+        return c * (1.0 - 0.2 * F.rim * m);
       }
 
       float pow2(float x) { return x * x; }
 
-      struct Drop { vec3 hue; float a, rim, lit, halo, m; };
+      struct Drop { vec3 hue; float a, rim, lit, halo, m, spec; };
 
       Drop probe(sampler2D t) {
         vec4 d = texture2D(t, vUv);
@@ -176,6 +204,9 @@
         o.a = smoothstep(uTh - w, uTh + w, m);
         o.rim = o.a * (1.0 - smoothstep(uTh, uTh + 0.16 + 2.0 * w, m));
         o.lit = dot(normalize(vec3(-g, 1.0)), normalize(vec3(-0.45, 0.55, 0.7)));
+        // a curved catch-light along the lit edge of a drop, like the glint on a glass bead
+        float gl = length(g);
+        o.spec = smoothstep(0.7, 0.98, dot(-g / (gl + 0.0001), normalize(vec2(-0.45, 0.55)))) * smoothstep(0.04, 0.3, gl) * o.a;
         o.halo = (1.0 - o.a) * smoothstep(0.05, uTh, m);
         o.hue = d.rgb / max(m, 0.0001);
         return o;
@@ -188,14 +219,16 @@
         c += o.hue * halo * 0.26 * uGlow;
         c = mix(c, body + c * 0.18, a * 0.9);
         c = mix(c, edge * 0.85, rim * 0.22 * a);
+        c += mix(uRamp[4], vec3(1.0), 0.6) * o.spec * m * 0.5 * uGlow;
         return c;
       }
       vec3 glass(vec3 c, Drop o, float m) {
         float a = o.a * m;
         vec3 tint = pow(o.hue, vec3(1.1)) * (0.78 + 0.34 * o.lit);
-        c *= mix(vec3(1.0), tint, a * 0.92);
+        c *= mix(vec3(1.0), tint, a * 0.65);
         c *= 1.0 - 0.34 * o.rim * m;
         c *= 1.0 - 0.06 * o.halo * m;
+        c += vec3(0.22) * o.spec * m;
         return c;
       }
 
@@ -207,13 +240,13 @@
         float asp = uTexel.y / uTexel.x;
         // Three sheets of base liquid at different cell sizes, each its own colours and direction.
         vec2 q = (vUv - 0.5) * vec2(asp, 1.0);
-        Field s0 = sheet(q, uOff[0], 0.8, 1.0, 0.44, mix(uRamp[0], uRamp[1], 0.7), uRamp[1]);
-        Field s1 = sheet(q, uOff[1], 1.6, 11.0, 0.4, uRamp[2], mix(uRamp[2], uRamp[3], 0.4));
-        Field s2 = sheet(q, uOff[2], 3.2, 23.0, 0.36, uRamp[3], mix(uRamp[3], uRamp[4], 0.5));
+        Field s0 = sheet(q, uOff[0], 1.3, 1.0, 0.92, 0);
+        Field s1 = sheet(q, uOff[1], 2.4, 11.0, 0.5, 1);
+        Field s2 = sheet(q, uOff[2], 4.2, 23.0, 0.4, 2);
 
         // The lamp: brightest in the middle, falling away toward the edges of the beam.
         float hot = 1.0 - smoothstep(0.0, 1.45, length(q) / 0.62);
-        float vig = 1.0 - uLamp * 0.5 * (1.0 - hot);
+        float vig = 1.0 - uLamp * (uAdditive > 0.5 ? 0.5 : 0.3) * (1.0 - hot);
         vec3 lampCol = vec3(1.0, 0.92, 0.78);
 
         // On a dark screen each layer is its own projector: a round pool of light, and the pools add up.
@@ -289,9 +322,9 @@
   };
   // Per layer: where it sits in the ramp, drop size (gaussian radius param), travel direction and speed.
   const LAYER = [
-    { band: [0.0, 0.45], radius: [0.0016, 0.0032], dir: 0.4, speed: 7 },
-    { band: [0.3, 0.8], radius: [0.0006, 0.0013], dir: 0.4 + 2.1, speed: 15 },
-    { band: [0.55, 0.95], radius: [0.00016, 0.0004], dir: 0.4 + 4.2, speed: 27 },
+    { band: [0.0, 0.45], radius: [0.0016, 0.0032], dir: 0.4, speed: 5 },
+    { band: [0.3, 0.8], radius: [0.0006, 0.0013], dir: 0.4 + 2.1, speed: 9 },
+    { band: [0.55, 0.95], radius: [0.00016, 0.0004], dir: 0.4 + 4.2, speed: 15 },
   ];
 
   let T, renderer, scene, camera, mesh, mats, rt, tierName, aspect;
@@ -372,17 +405,48 @@
     queue.length = 0;
   }
 
-  function rampAt(look, x, deep) {
-    const r = look.ramp, n = deep ? 2 : 3;
-    const k = clamp01(x) * n, i = Math.min(Math.floor(k), n - 1), f = k - i;
-    const a = r[1 + i], b = r[2 + i];
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  // ---------- colour: a high-contrast set, as in the real shows (blue against magenta, green against orange) ----------
+  function rgb2hsv([r, g, b]) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d > 0) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [((h * 60) + 360) % 360, mx === 0 ? 0 : d / mx, mx];
   }
+  function hsv2rgb(h, s, v) {
+    const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5), f(3), f(1)];
+  }
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  // [deep, mid, bright, complement]. At contrast 0 these are just parts of the palette's own ramp; as the
+  // contrast rises the colours get more saturated, the deep one darker, and the complement (the hue opposite
+  // the mid colour) takes over from the ramp's fourth colour.
+  function contrastCols(look, c) {
+    const R = look.ramp;
+    const sat = (col, k, floor) => { const [h, s, v] = rgb2hsv(col); return hsv2rgb(h, clamp01(Math.max(s * k, floor || 0)), v); };
+    const comp = (col) => { const [h, s, v] = rgb2hsv(col); return hsv2rgb((h + 180) % 360, clamp01(Math.max(s, 0.75)), Math.max(v, 0.85)); };
+    // Every colour stays saturated (no greys, as in the real shows). On the bright screen colours act as
+    // gels that multiply, so they must stay light or three of them stack into mud.
+    const glass = !look.additive;
+    const deep = glass ? mix3(R[0], R[2], 0.55) : mix3(R[0], [0.01, 0.01, 0.04], 0.85 * c);
+    return [
+      deep,
+      sat(R[2], 1 + 0.35 * c, 0.6 * c),
+      sat(mix3(R[4], [1, 1, 1], glass ? 0 : 0.12 * c), 1 + 0.2 * c, 0.6 * c),
+      mix3(R[3], comp(R[2]), c),
+    ];
+  }
+  // Which of [deep, mid, bright, complement, ink] each layer's drops are made of.
+  const MIX = [[0, 0.4, 0.2, 0.4], [0, 0.3, 0.35, 0.35], [0, 0.2, 0.3, 0.3]];
   function pick(look, layer) {
     // A rare deep-violet drop, gated by the Accent slider (accentAmount is 0 when the slider is 0).
     if (look.accentAmount > 0.02 && Math.random() < look.accentAmount * 0.5) return look.accentColor;
-    const b = LAYER[layer].band;
-    return rampAt(look, rnd(b[0], b[1]), !look.additive);
+    const c = st.contrast;
+    // Black ink specks, as in the real shows: mostly fine ones, a few medium.
+    if (Math.random() < c * [0.0, 0.05, 0.18][layer]) return mix3(st.cols[0], [0, 0, 0], 0.6);
+    const w = MIX[layer];
+    let x = Math.random() * (w[1] + w[2] + w[3]);
+    for (let i = 1; i < 4; i++) { x -= w[i]; if (x <= 0) return st.cols[i]; }
+    return st.cols[3];
   }
 
   function drop(layer, look, x, y, scale) {
@@ -394,12 +458,14 @@
       if (Math.random() < 0.5) { x = clamp01(x - dv[0] * rnd(0.3, 0.46)); y = clamp01(y - dv[1] * rnd(0.3, 0.46)); }
     }
     const s = scale === undefined ? 1 : scale;
-    push(layer, x, y, rnd(-1, 1) * 40, rnd(-1, 1) * 40, pick(look, layer), rnd(1.4, 2.0), rnd(L.radius[0] * 0.5, L.radius[1] * 1.5) * (0.6 + 0.4 * s));
+    push(layer, x, y, rnd(-1, 1) * 8, rnd(-1, 1) * 8, pick(look, layer), rnd(1.4, 2.0), rnd(L.radius[0] * 0.5, L.radius[1] * 1.5) * (0.6 + 0.4 * s));
   }
 
   // ---------- the hand that drops the liquid ----------
   function emit(dt, s, look, o, k) {
     const flow = o.flow === undefined ? 0.6 : o.flow;
+    st.contrast = o.contrast === undefined ? 0.7 : o.contrast;
+    st.cols = contrastCols(look, st.contrast);
     const calmF = 1 - 0.7 * st.calm;
     st.calm = Math.max(0, st.calm - dt / 12);
     st.t += dt;
@@ -416,7 +482,7 @@
 
     // A gentle wheel of stirring in the shared flow, so drops stretch and fold as they travel.
     st.wheel += dt * (0.28 + 0.45 * mid + 0.3 * s.swell);
-    const push_ = dt * (90 + 260 * mid + 140 * bass) * (0.4 + flow);
+    const push_ = dt * (22 + 70 * mid + 36 * bass) * (0.4 + flow);   // a gentle stir: hard stirring shears round drops into smears
     for (let i = 0; i < 3; i++) {
       const a = st.wheel + (i / 3) * Math.PI * 2;
       const R = 0.2 + 0.1 * i + 0.05 * Math.sin(st.t * 0.4 + i * 1.7);
@@ -476,7 +542,7 @@
   // ---------- one solver step ----------
   function step(dt, o) {
     const tier = TIERS[tierName];
-    const swirl = 3 + 30 * (o.swirl === undefined ? 0.4 : o.swirl);
+    const swirl = 3 + 30 * (o.swirl === undefined ? 0.15 : o.swirl);
     const fade = 0.06 + 0.6 * (o.fade === undefined ? 0.3 : o.fade);
     const M = mats, vel = rt.vel, press = rt.press;
     M.curl.uniforms.uVelocity.value = vel.read.texture;
@@ -520,13 +586,14 @@
     id: 'liquidlight',
     name: 'Liquid light',
     controls: [
-      { id: 'swirl', label: 'Swirl', min: 0, max: 1, default: 0.4 },
+      { id: 'swirl', label: 'Swirl', min: 0, max: 1, default: 0.15 },
       { id: 'fade', label: 'Fade', min: 0, max: 1, default: 0.3 },
       { id: 'flow', label: 'Flow', min: 0, max: 1, default: 0.6 },
       { id: 'lamp', label: 'Projector lamp', min: 0, max: 1, default: 0.5 },
       { id: 'boil', label: 'Boiling bubbles', min: 0, max: 1, default: 0.5 },
       { id: 'press', label: 'Glass press', min: 0, max: 1, default: 0.5 },
       { id: 'backlight', label: 'Backlight', min: 0, max: 1, default: 0.3 },
+      { id: 'contrast', label: 'Colour contrast', min: 0, max: 1, default: 0.7 },
     ],
     supports(r) {
       const ok = r && r.capabilities && r.capabilities.isWebGL2 &&
@@ -556,6 +623,7 @@
           uTh: { value: 0.35 }, uShade: { value: 2.5 }, uGlow: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 0 }, uOff: { value: [0, 1, 2].map(() => new T.Vector2()) },
           uLamp: { value: 0.5 }, uBacklight: { value: 0.3 }, uPressAmt: { value: 0 }, uPressPos: { value: new T.Vector2(0.5, 0.5) },
           uDish: { value: [0, 1, 2].map(() => new T.Vector3()) },
+          uCols: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
           uNB: { value: 0 }, uBub: { value: Array.from({ length: 16 }, () => new T.Vector4()) }, uBubP: { value: new Float32Array(16) },
         }),
       };
@@ -567,7 +635,7 @@
         t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, pre: 0, acc: [0.5, 0.5, 0.5],
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
         off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
-        bub: DJV.bubbles.create({ max: 16 }), pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
+        bub: DJV.bubbles.create({ max: 16 }), contrast: 0.7, cols: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]], pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
       };
     },
 
@@ -629,6 +697,7 @@
       const bs = st.bub.items;
       for (let i = 0; i < bs.length; i++) { u.uBub.value[i].set(bs[i].x, bs[i].y, bs[i].r, bs[i].a); u.uBubP.value[i] = bs[i].pop; }
       u.uNB.value = bs.length;
+      for (let i = 0; i < 4; i++) u.uCols.value[i].set(st.cols[i][0], st.cols[i][1], st.cols[i][2]);
       u.uPressAmt.value = st.pressAmt;
       u.uPressPos.value.set(st.pressPos[0], st.pressPos[1]);
       const dbg = ctx.debug;
