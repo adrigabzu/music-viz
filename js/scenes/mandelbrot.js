@@ -11,8 +11,8 @@
   // a cyclic gradient over the five ramp colours, so every palette works and the colour phase can flow.
   const FRAG = `
     precision highp float;
-    uniform vec2 uRes, uCenter;
-    uniform float uScale, uAngle, uPhase, uIter, uTime;
+    uniform vec2 uRes, uCenter, uCenterB;
+    uniform float uScale, uAngle, uPhase, uIter, uTime, uScaleB, uAngleB, uMix, uNuA;
     uniform float uBass, uMid, uTreble, uEnergy, uSwell;
     uniform vec3 uBg;
     uniform vec3 uRamp[5];
@@ -28,13 +28,14 @@
       return mix(uRamp[i], uRamp[j], f);
     }
 
-    void main() {
+    // One view of the set as a colour. The loop's dissolve draws two of these and mixes them.
+    vec3 shadeView(vec2 centre, float scale, float angle, float nuScale) {
       float minSide = min(uRes.x, uRes.y);
       vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / minSide * 2.0;           // -1..1 on the shorter side
-      float ca = cos(uAngle), sa = sin(uAngle);
+      float ca = cos(angle), sa = sin(angle);
       p = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
-      vec2 c = uCenter + p * uScale;
-      float pix = 2.0 * uScale / minSide;                                 // one pixel in the complex plane
+      vec2 c = centre + p * scale;
+      float pix = 2.0 * scale / minSide;                                 // one pixel in the complex plane
 
       // The main cardioid and the period-2 bulb are inside the set: skip the iterations.
       float qx = c.x - 0.25, q = qx * qx + c.y * c.y;
@@ -52,11 +53,11 @@
           if (r2 > 65536.0) {
             escaped = true; n = float(i);
             float l2 = log2(r2);
-            nu = max(n + 1.0 - log2(0.5 * l2), 0.0);
+            nu = max(n + 1.0 - log2(0.5 * l2), 0.0) * nuScale;
             de = 0.5 * sqrt(r2) * log(r2) * 0.5 / max(length(dz), 1e-30);
             break;
           }
-          if (dot(dz, dz) > 1e30) { escaped = true; n = float(i); nu = n; de = 0.0; break; }   // derivative overflow: on the boundary
+          if (dot(dz, dz) > 1e30) { escaped = true; n = float(i); nu = n * nuScale; de = 0.0; break; }   // derivative overflow: on the boundary
         }
       }
       if (!(de >= 0.0)) de = 0.0;                                         // NaN guard
@@ -84,7 +85,13 @@
           c3 = mix(ink, lift, shade);
         }
       }
-      gl_FragColor = vec4(clamp(c3 * uExposure, 0.0, 1.0), 1.0);
+      return clamp(c3, 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 col = shadeView(uCenter, uScale, uAngle, uNuA);
+      if (uMix > 0.001) col = mix(col, shadeView(uCenterB, uScaleB, uAngleB, 1.0), uMix);
+      gl_FragColor = vec4(clamp(col * uExposure, 0.0, 1.0), 1.0);
     }
   `;
 
@@ -109,7 +116,8 @@
       mat = new T.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false,
         uniforms: {
-          uRes: { value: new T.Vector2(2, 2) }, uCenter: { value: new T.Vector2(-0.55, 0) },
+          uRes: { value: new T.Vector2(2, 2) }, uCenter: { value: new T.Vector2(-0.55, 0) }, uCenterB: { value: new T.Vector2(-0.55, 0) },
+          uScaleB: { value: 1.45 }, uAngleB: { value: 0 }, uMix: { value: 0 }, uNuA: { value: 1 },
           uScale: { value: 1.45 }, uAngle: { value: 0 }, uPhase: { value: 0 }, uIter: { value: 80 }, uTime: { value: 0 },
           uBass: { value: 0 }, uMid: { value: 0 }, uTreble: { value: 0 }, uEnergy: { value: 0 }, uSwell: { value: 0 },
           uBg: { value: new T.Vector3() },
@@ -143,6 +151,8 @@
 
       u.uCenter.value.set(v.cx, v.cy);
       u.uScale.value = v.scale; u.uAngle.value = v.angle; u.uPhase.value = v.phase;
+      u.uCenterB.value.set(v.b.cx, v.b.cy); u.uScaleB.value = v.b.scale; u.uAngleB.value = v.b.angle;
+      u.uMix.value = v.mix; u.uNuA.value = v.nuA;
       u.uIter.value = iterations; u.uTime.value = time;
       u.uBass.value = Math.min(1.5, s.bass * k);
       u.uMid.value = Math.min(1.5, s.mid * k);
@@ -158,7 +168,7 @@
       u.uGlow.value = look.mode === 'dusk' ? 0.8 : 1;
 
       const d = ctx.debug;
-      d.scale = v.scale; d.depth = v.depth; d.poi = DJV.fractalpath.POIS[v.poi].id; d.heading = v.heading;
+      d.scale = v.scale; d.depth = v.depth; d.loop = v.loop; d.loops = v.n; d.total = v.total; d.mix = v.mix;
       d.iterations = iterations; d.iterationCap = cap; d.phase = v.phase;
     },
 

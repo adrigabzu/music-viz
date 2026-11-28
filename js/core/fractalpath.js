@@ -5,38 +5,66 @@
   // The wide view: `scale` is half the shorter screen side in complex-plane units, so the whole set shows.
   const WIDE = { cx: -0.55, cy: 0, scale: 1.45 };
 
-  // Places worth zooming into. minScale is how deep each one goes: float32 holds about 7 digits, so
-  // nothing goes below 3e-4 (a pixel then still spans several float steps).
-  const POIS = [
-    { id: 'seahorse', cx: -0.743643887037151, cy: 0.13182590420533, minScale: 6e-4 },
-    { id: 'seahorse-spiral', cx: -0.77568377, cy: 0.13646737, minScale: 5e-4 },
-    { id: 'mini-brot', cx: -1.7548776662466927, cy: 0, minScale: 1.2e-2 },
-    { id: 'dendrite', cx: 0.001643721971153, cy: 0.822467633298876, minScale: 5e-4 },
-    { id: 'valley', cx: -0.745428, cy: 0.113009, minScale: 4e-4 },
+  // An endless zoom needs a loop that closes on itself. The Mandelbrot set holds small copies of itself
+  // ("minibrots"). If c_main = lambda * (c - ck) maps the neighbourhood of a minibrot centre ck onto the whole
+  // set, then zooming from the wide view into that minibrot ends on a picture that looks like the wide view
+  // again, and the next dive can start there with no visible step. lambda (modulus L, angle phi) was found by
+  // matching the set's interior against each copy (overlap 0.89 to 0.97; see tests/fractalpath.test.js, which
+  // re-checks it by rendering). `period` is the copy's period: escape counts there are about period times
+  // larger, so colour counts are scaled by 1/period toward the end.
+  const LOOPS = [
+    { id: 'airplane', period: 3, ck: [-1.7548776662466927, 0], L: 54.57177, phi: 0 },
+    { id: 'feather', period: 5, ck: [-1.6254137251233036, 0], L: 248.4022, phi: 0 },
+    { id: 'rift', period: 4, ck: [-0.15652016683375508, 1.0322471089228318], L: 122.0701, phi: 0.65767 },
   ];
 
   const L_WIDE = Math.log(WIDE.scale);
-  const IN_RATE = 0.06;      // e-folds per second heading in: the view doubles roughly every 11 s
-  const OUT_RATE = 0.3;      // and comes back out about five times faster
-  const TAU_V = 0.4;         // velocity smoothing, so turnarounds and thumps are never a jerk
+  const IN_RATE = 0.07;      // e-folds per second: the view doubles roughly every 10 s
+  const TAU_V = 0.4;         // velocity smoothing, so a beat thumps and eases rather than jerks
   const TAU_KICK = 0.15;
+  const DISSOLVE = 0.5;      // the last half e-fold of a loop (about 7 s) dissolves into the next
 
   const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
   const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
   const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const rot = (v, t) => { const c = Math.cos(t), s = Math.sin(t); return [c * v[0] - s * v[1], s * v[0] + c * v[1]]; };
 
-  // The camera journey for the Mandelbrot scene. It zooms into one point of interest, turns around at that
-  // point's own depth (or earlier, when a section event lands deep in), returns to the wide view, then
-  // chooses another point. Beats thump the zoom forward, section events push it, and the colour phase
-  // flows on its own. Pure maths: no GPU, no clock.
+  LOOPS.forEach((l) => {
+    l.lambda = [l.L * Math.cos(l.phi), l.L * Math.sin(l.phi)];
+    l.span = Math.log(l.L);                                  // e-folds from the wide view to the copy
+    l.thetaEnd = -l.phi;
+    // where the minibrot centre sits on screen: at the start, and at the end (where the whole set's centre sits)
+    l.o0 = [(l.ck[0] - WIDE.cx) / WIDE.scale, (l.ck[1] - WIDE.cy) / WIDE.scale];
+    l.oEnd = [-WIDE.cx / WIDE.scale, -WIDE.cy / WIDE.scale];
+  });
+
+  // The view a loop shows at progress u (0..1). `a` is the dive into the minibrot; `b` is the same picture drawn
+  // on the whole set (lambda maps one onto the other), the dissolve partner. g is a global turn added to both.
+  function viewAt(k, u, g) {
+    const l = LOOPS[k];
+    u = clamp(num(u, 0), 0, 1); g = num(g, 0);
+    const scale = Math.exp(L_WIDE - u * l.span), s = smooth(u);
+    const theta = l.thetaEnd * s + 0.08 * Math.sin(2 * Math.PI * u);
+    const o = [l.o0[0] + (l.oEnd[0] - l.o0[0]) * s, l.o0[1] + (l.oEnd[1] - l.o0[1]) * s];
+    const ro = rot(o, theta);
+    const ca = [l.ck[0] - ro[0] * scale, l.ck[1] - ro[1] * scale];
+    const cb = cmul(l.lambda, [ca[0] - l.ck[0], ca[1] - l.ck[1]]);
+    return {
+      a: { cx: ca[0], cy: ca[1], scale, angle: theta + g },
+      b: { cx: cb[0], cy: cb[1], scale: scale * l.L, angle: theta + g + l.phi },
+      depth: u,
+      nuA: Math.pow(1 / l.period, smooth((u - 0.35) / 0.65)),
+    };
+  }
+
+  // The camera for the Mandelbrot scene: an endless dive. It zooms into one minibrot, dissolves into the same
+  // picture seen on the whole set, and carries on zooming into the next. It never zooms out. Beats thump the
+  // zoom forward, section events push it, and the colour phase flows on its own. Pure maths: no GPU, no clock.
   function create(cfg) {
     const rng = (cfg && cfg.rng) || Math.random;
-    const pois = (cfg && cfg.pois) || POIS;
-    let poi = Math.floor(rng() * pois.length) % pois.length;
-    let L = L_WIDE, vel = 0, heading = 'in';
-    let kick = 0, surge = 0, angle = 0, phase = 0;
-
-    const lMin = () => Math.log(pois[poi].minScale);
+    let k = Math.floor(rng() * LOOPS.length) % LOOPS.length;
+    let u = 0, n = 0, base = 0, vel = 0, kick = 0, surge = 0, g = 0, phase = 0;
 
     function update(dt, sig, opts) {
       dt = clamp(num(dt, 0), 0, 0.1);
@@ -47,47 +75,35 @@
 
       kick += (onset - kick) * (1 - Math.exp(-dt / TAU_KICK));
       surge *= Math.exp(-dt / 1.6);
-
-      const depthNow = (L_WIDE - L) / (L_WIDE - lMin());
-      if (sig.section) {
-        if (heading === 'in' && depthNow >= 0.5) heading = 'out';
-        else surge = Math.min(2, surge + 1);
-      }
+      if (sig.section) surge = Math.min(2, surge + 1);
 
       const boost = 1 + 0.5 * energy + 3 * kick + 3 * surge;
-      let target;
-      if (heading === 'in') {
-        const arrive = 0.15 + 0.85 * smooth((L - lMin()) / 0.8);        // ease in to the deepest point
-        target = -IN_RATE * zoom * boost * arrive;
-      } else {
-        const leave = 0.3 + 0.7 * smooth((L - lMin()) / 0.8);           // ease out of it
-        target = OUT_RATE * Math.max(zoom, 0.25) * leave * (1 + 0.5 * energy);
-      }
-      vel += (target - vel) * (1 - Math.exp(-dt / TAU_V));
-      L = clamp(L + vel * dt, lMin(), L_WIDE);
+      vel += (IN_RATE * zoom * boost - vel) * (1 - Math.exp(-dt / TAU_V));
 
-      if (heading === 'in' && L <= lMin() + 0.1) heading = 'out';
-      else if (heading === 'out' && L >= L_WIDE - 1e-3) {
-        const prev = poi;
-        for (let i = 0; i < 8 && poi === prev; i++) poi = Math.floor(rng() * pois.length) % pois.length;
-        if (poi === prev) poi = (poi + 1) % pois.length;
-        heading = 'in'; vel = 0; L = L_WIDE;
+      u += (vel * dt) / LOOPS[k].span;
+      if (u >= 1) {                                   // the seam: the dissolve has finished, start the next dive
+        const over = (u - 1) * LOOPS[k].span;
+        base += LOOPS[k].span; n++;
+        const prev = k;
+        for (let i = 0; i < 8 && k === prev; i++) k = Math.floor(rng() * LOOPS.length) % LOOPS.length;
+        if (k === prev) k = (k + 1) % LOOPS.length;
+        u = over / LOOPS[k].span;
       }
 
-      angle += dt * (0.012 + 0.05 * swell) * (0.5 + 0.5 * Math.max(zoom, 0.25));
+      g += dt * (0.012 + 0.05 * swell) * (0.5 + 0.5 * Math.max(zoom, 0.25));
       phase = (phase + dt * flow * (0.02 + 0.05 * Math.min(energy, 1))) % 1;
 
-      const scale = Math.exp(L);
-      const p = pois[poi], r = Math.pow(scale / WIDE.scale, 1.4);   // target drifts to the centre as it zooms
+      const l = LOOPS[k], v = viewAt(k, u, g);
+      const mix = smooth(((u * l.span) - (l.span - DISSOLVE)) / DISSOLVE);
       return {
-        cx: p.cx + (WIDE.cx - p.cx) * r, cy: p.cy + (WIDE.cy - p.cy) * r,
-        scale, angle, phase, heading, poi,
-        depth: clamp((L_WIDE - L) / (L_WIDE - lMin()), 0, 1),
+        cx: v.a.cx, cy: v.a.cy, scale: v.a.scale, angle: v.a.angle,
+        a: v.a, b: v.b, mix, nuA: v.nuA, phase, depth: v.depth,
+        total: base + u * l.span, loop: l.id, n,
       };
     }
 
     return { update };
   }
 
-  DJV.fractalpath = { create, WIDE, POIS };
+  DJV.fractalpath = { create, viewAt, WIDE, LOOPS };
 })(globalThis);

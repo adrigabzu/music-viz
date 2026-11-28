@@ -272,7 +272,7 @@ async function shareOfHue(page, lo, hi) {
   return px.filter((c) => c.h >= lo && c.h <= hi).length / samples.length;
 }
 
-test('mandelbrot: it zooms in under Demo audio and reports depth, detail and its point of interest', async ({ page }) => {
+test('mandelbrot: it dives endlessly (total depth only grows, no zoom-out) and reports its loop and dissolve', async ({ page }) => {
   await open(page, 'mandelbrot', 'dusk');
   await page.evaluate(() => DJV.audio.start('demo'));
   await settle(page, 2500);
@@ -280,10 +280,12 @@ test('mandelbrot: it zooms in under Demo audio and reports depth, detail and its
   const a = await page.evaluate(() => ({ ...DJV.engineInstance.getState().debug }));
   await settle(page, 4000);
   const b = await page.evaluate(() => ({ ...DJV.engineInstance.getState().debug }));
-  expect(a.scale, 'debug.scale present').toBeGreaterThan(0);
-  expect(b.scale, 'the view got deeper').toBeLessThan(a.scale);
+  expect(a.total, 'debug.total present').toBeGreaterThanOrEqual(0);
+  expect(b.total, 'the dive got deeper').toBeGreaterThan(a.total);
   expect(b.depth).toBeGreaterThanOrEqual(0); expect(b.depth).toBeLessThanOrEqual(1);
-  expect(['seahorse', 'seahorse-spiral', 'mini-brot', 'dendrite', 'valley']).toContain(b.poi);
+  expect(b.mix).toBeGreaterThanOrEqual(0); expect(b.mix).toBeLessThanOrEqual(1);
+  expect(['airplane', 'feather', 'rift']).toContain(b.loop);
+  expect('heading' in b, 'there is no zoom-out phase').toBe(false);
   expect(b.iterations).toBeGreaterThanOrEqual(48);
   expect(page.errors).toEqual([]);
 });
@@ -332,13 +334,13 @@ test('mandelbrot: the Zoom speed option 0 holds the view still', async ({ page }
   const frames = () => page.evaluate(() => DJV.engineInstance.getState().frames);
   const f0 = await frames();
   await page.waitForFunction((f) => DJV.engineInstance.getState().frames > f + 40, f0, { timeout: 90000 });
-  const a = await page.evaluate(() => DJV.engineInstance.getState().debug.scale);
-  expect(a).toBeGreaterThan(0);
+  const a = await page.evaluate(() => DJV.engineInstance.getState().debug.total);
+  expect(a).toBeGreaterThanOrEqual(0);
   await settle(page, 4000);                     // fast machines: frames alone cover little scene time
-  const a2 = await page.evaluate(() => DJV.engineInstance.getState().debug.scale);
+  const a2 = await page.evaluate(() => DJV.engineInstance.getState().debug.total);
   const f1 = await frames();
   await page.waitForFunction((f) => DJV.engineInstance.getState().frames > f + 15, f1, { timeout: 90000 });
-  expect(a2).toBeGreaterThan(0);
-  const b = await page.evaluate(() => DJV.engineInstance.getState().debug.scale);
-  expect(Math.abs(Math.log(b / a2)), 'scale drift after settling').toBeLessThan(1e-4);
+  expect(a2).toBeGreaterThanOrEqual(0);
+  const b = await page.evaluate(() => DJV.engineInstance.getState().debug.total);
+  expect(Math.abs(b - a2), 'depth drift after settling').toBeLessThan(1e-4);
 });
