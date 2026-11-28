@@ -1,12 +1,12 @@
-// The liquid light scene's rig-inspired features: the projector lamp (hotspot and vignette), heat bubbles
-// that boil up and pop, the "glass pressed" pulse on strong beats, and the backlit-transmission blend for the
+// The liquid light scene's rig-inspired features: the projector lamp (hotspot and vignette), drops that slide
+// in from the edges, the "glass pressed" pulse on strong beats, and the backlit-transmission blend for the
 // dark modes. Software GL is slow, so these run small and on the Low tier.
 const { test, expect } = require('@playwright/test');
 
 test.use({ viewport: { width: 640, height: 360 } });
 test.beforeEach(() => { test.slow(); });
 
-const PARTS = { lamp: 0, boil: 0, press: 0, backlight: 0 };   // everything off unless a test turns it on
+const PARTS = { lamp: 0, press: 0, backlight: 0 };   // everything off unless a test turns it on
 
 async function open(page, mode, options) {
   page.errors = [];
@@ -37,36 +37,37 @@ const CENTRE = []; for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.05, 0
 test('liquidlight: exposes its rig, shape and colour controls', async ({ page }) => {
   await open(page, 'dusk');
   const ids = await page.evaluate(() => DJV.scenes.liquidlight.controls.map((c) => c.id));
-  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'boil', 'press', 'backlight', 'contrast']);
+  expect(ids).toEqual(['swirl', 'fade', 'flow', 'lamp', 'press', 'backlight', 'contrast']);
 });
 
 test('lamp: the projector hotspot dims the corners relative to the centre, and 0 leaves the field flat', async ({ page }) => {
   await open(page, 'lantern', { flow: 0 });
   await framesLater(page, 6);
   const flat = (await avg(page, CORNERS)) / (await avg(page, CENTRE));
-  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 1, boil: 0, press: 0, backlight: 0 } } }));
+  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 1, press: 0, backlight: 0 } } }));
   await framesLater(page, 6);
   const lit = (await avg(page, CORNERS)) / (await avg(page, CENTRE));
   expect(lit, `corner/centre with the lamp (${lit.toFixed(2)}) vs without (${flat.toFixed(2)})`).toBeLessThan(flat - 0.15);
   expect(page.errors).toEqual([]);
 });
 
-test('boil: heat bubbles appear under Demo audio, stay within the cap, and boil 0 means none', async ({ page }) => {
-  await open(page, 'dusk', { boil: 1, flow: 0.6 });
+test('no heat bubbles: the scene has no bubble state and no boil control', async ({ page }) => {
+  await open(page, 'dusk', {});
   await page.evaluate(() => DJV.audio.start('demo'));
-  await page.waitForFunction(() => (DJV.engineInstance.getState().debug.bubblesBorn || 0) > 2, null, { timeout: 90000 });
+  await framesLater(page, 30);
   const d = await debug(page);
-  expect(d.bubbles).toBeLessThanOrEqual(16);
-  expect(d.bubblesBorn).toBeGreaterThan(2);
-  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { boil: 0 } } }));
-  // A bubble lives up to 3 s of scene time, and the solver steps at most 1/30 s per frame: wait for them to pop.
-  await page.waitForFunction(() => DJV.engineInstance.getState().debug.bubbles === 0, null, { timeout: 90000 });
-  const born = (await debug(page)).bubblesBorn;
-  await framesLater(page, 40);
-  const z = await debug(page);
-  expect(z.bubblesBorn, 'no births at boil 0').toBe(born);
-  expect(z.bubbles).toBe(0);
+  expect('bubbles' in d || 'bubblesBorn' in d).toBe(false);
+  expect(await page.evaluate(() => DJV.scenes.liquidlight.controls.some((c) => c.id === 'boil'))).toBe(false);
   expect(page.errors).toEqual([]);
+});
+
+test('slide-in: after the first fill, every new drop is born on the edge its layer drifts in from', async ({ page }) => {
+  await open(page, 'dusk', { flow: 1 });
+  await page.evaluate(() => DJV.audio.start('demo'));
+  await page.waitForFunction(() => (DJV.engineInstance.getState().debug.spawns || 0) > 12, null, { timeout: 90000 });
+  const d = await debug(page);
+  expect(d.spawns).toBeGreaterThan(12);
+  expect(d.spawnEdgeMax, 'furthest any new drop was born from a screen edge').toBeLessThanOrEqual(0.03);
 });
 
 test('press: a strong held beat presses the glass (once per beat, off at press 0)', async ({ page }) => {
@@ -97,7 +98,7 @@ test('backlight: the transmission blend changes the dark-mode picture well beyon
   const a = await shot();
   await framesLater(page, 6);
   const b = await shot();                                   // the same settings: this is the picture's own drift
-  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 0, boil: 0, press: 0, backlight: 1 } } }));
+  await page.evaluate(() => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 0, press: 0, backlight: 1 } } }));
   await framesLater(page, 6);
   const c = await shot();
   const probe = await page.evaluate(() => DJV.engineInstance.probe({}));
@@ -137,7 +138,7 @@ test('contrast: at 1 the scene splits into several clearly different hues and a 
   await page.goto('/index.html?scene=liquidlight&mode=dusk&autopilot=0&quality=low&palette=sunset');
   await page.waitForFunction(() => window.DJV && DJV.engineInstance);
   await page.evaluate(() => { document.getElementById('start').hidden = true; document.getElementById('panel').hidden = true; });
-  const set = (c) => page.evaluate((c) => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 0, boil: 0, press: 0, backlight: 0, contrast: c } } }), c);
+  const set = (c) => page.evaluate((c) => DJV.engineInstance.setSettings({ sceneOptions: { liquidlight: { flow: 0, lamp: 0, press: 0, backlight: 0, contrast: c } } }), c);
   await set(0);
   await page.waitForFunction(() => DJV.engineInstance.getState().sceneId === 'liquidlight' && DJV.engineInstance.getState().frames > 10, null, { timeout: 60000 });
   const flat = await colourStats(page);

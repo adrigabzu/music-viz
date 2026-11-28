@@ -103,12 +103,10 @@
       uniform vec3 uBg, uAccent; uniform vec3 uRamp[5];
       uniform float uAccentAmt, uExposure, uAdditive, uTh, uShade, uGlow, uTime, uPulse;
       uniform vec2 uOff[3];
-      uniform float uLamp, uBacklight, uPressAmt, uBubP[16];
+      uniform float uLamp, uBacklight, uPressAmt;
       uniform vec2 uPressPos;
       uniform vec3 uDish[3];
-      uniform int uNB;
       uniform vec3 uCols[4];
-      uniform vec4 uBub[16];
 
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) {
@@ -279,28 +277,6 @@
         c *= vig;
         if (uAdditive > 0.5) c += lampCol * 0.05 * hot * hot * hot * uLamp * uGlow;     // the hotspot's glow
 
-        // Heat bubbles: clear vapour (less dye, more lamp), a dark refracting rim and a bright catch-light,
-        // swelling until they pop.
-        for (int i = 0; i < 16; i++) {
-          if (i >= uNB) break;
-          vec4 B = uBub[i]; float pop = uBubP[i];
-          vec2 d = (vUv - B.xy) * vec2(asp, 1.0);
-          float rr = B.z * (1.0 + 0.5 * pop), dist = length(d), al = B.w * (1.0 - 0.85 * pop);
-          float t = (dist - rr) / (rr * 0.1 + 0.0016);
-          float rim = exp(-t * t);
-          float inner = 1.0 - smoothstep(rr * 0.5, rr, dist);
-          float hl = rim * clamp(0.5 + 0.5 * dot(normalize(d + vec2(1e-5)), vec2(-0.6, 0.8)), 0.0, 1.0);
-          if (uAdditive > 0.5) {
-            c = mix(c, c * 0.8 + uRamp[4] * 0.2, inner * al * 0.5);
-            c -= c * rim * al * 0.25;
-            c += mix(uRamp[4], vec3(1.0), 0.5) * hl * al * (0.5 + 1.2 * pop) * uGlow;
-          } else {
-            c = mix(c, uBg * vig, inner * al * 0.45);
-            c *= 1.0 - 0.3 * rim * al;
-            c += vec3(0.2) * hl * al * (1.0 + pop);
-          }
-        }
-
         // A pressed glass: the liquid thins, a brief bloom of lamp light and a ring spreading outward.
         if (uPressAmt > 0.001) {
           float pd = length((vUv - uPressPos) * vec2(asp, 1.0));
@@ -449,13 +425,25 @@
     return st.cols[3];
   }
 
+  // A new drop is born on the edge its layer drifts in from, so it slides into view instead of appearing. The
+  // exception is the very first fill, so the screen is not empty at the start. `along` (0..1) picks the point
+  // along that edge.
+  function entry(layer, along) {
+    const dv = st.dir[layer], ax = Math.abs(dv[0]), ay = Math.abs(dv[1]);
+    const t = 0.06 + 0.88 * (along === undefined ? Math.random() : along);
+    // the layer enters across the vertical edges in proportion to how sideways it drifts
+    if (Math.random() < ax / (ax + ay + 1e-6)) return [dv[0] > 0 ? 0 : 1, t];
+    return [t, dv[1] > 0 ? 0 : 1];
+  }
   function drop(layer, look, x, y, scale) {
     const L = LAYER[layer];
     if (x === undefined) {
-      // Half the drops form upstream of their layer's drift, so layers visibly stream across the screen.
-      const dv = st.dir[layer];
-      x = rnd(0.04, 0.96); y = rnd(0.04, 0.96);
-      if (Math.random() < 0.5) { x = clamp01(x - dv[0] * rnd(0.3, 0.46)); y = clamp01(y - dv[1] * rnd(0.3, 0.46)); }
+      if (st.filling) { x = rnd(0.04, 0.96); y = rnd(0.04, 0.96); }
+      else [x, y] = entry(layer);
+    }
+    if (!st.filling) {
+      st.spawns++;
+      st.spawnEdgeMax = Math.max(st.spawnEdgeMax, Math.min(x, 1 - x, y, 1 - y));
     }
     const s = scale === undefined ? 1 : scale;
     push(layer, x, y, rnd(-1, 1) * 8, rnd(-1, 1) * 8, pick(look, layer), rnd(1.4, 2.0), rnd(L.radius[0] * 0.5, L.radius[1] * 1.5) * (0.6 + 0.4 * s));
@@ -475,7 +463,7 @@
     // Each layer travels its own way; the direction wanders slowly so it never feels like a conveyor belt.
     for (let i = 0; i < LAYERS; i++) {
       const ang = LAYER[i].dir + 0.7 * Math.sin(st.t * 0.045 * (1 + i * 0.5) + i * 2.1);
-      const sp = LAYER[i].speed * lively;
+      const sp = LAYER[i].speed * lively * (TIERS[tierName].sim / 96);   // same screen speed on every tier
       st.dir[i] = [Math.cos(ang), Math.sin(ang)];
       st.drift[i] = [Math.cos(ang) * sp, Math.sin(ang) * sp];
     }
@@ -496,23 +484,18 @@
       for (let n = 0; n < 2 && st.acc[i] >= 1; n++, st.acc[i] -= 1) drop(i, look);
     }
 
-    // Beats pop a cluster of drops with a little outward shove.
+    // Beats send in a short string of drops along one edge, which slide in together.
     st.onsetCd -= dt;
     const on = Math.min(1.2, s.onset * k);
     if (on > 0.3 && st.onsetCd <= 0) {
       st.onsetCd = 0.22;
-      const cx = rnd(0.2, 0.8), cy = rnd(0.2, 0.8), layer = Math.random() < 0.5 ? 0 : 1;
+      const layer = Math.random() < 0.5 ? 0 : 1, at = rnd(0.15, 0.85);
+      const [ex, ey] = entry(layer, at), horizontal = ey === 0 || ey === 1;
       for (let i = 0; i < 3; i++) {
-        const a = rnd(0, 6.283), r = rnd(0.02, 0.07);
-        drop(layer, look, clamp01(cx + (r * Math.cos(a)) / aspect), clamp01(cy + r * Math.sin(a)), 0.7 + 0.5 * on);
+        const o2 = (i - 1) * 0.07;
+        drop(layer, look, horizontal ? clamp01(ex + o2) : ex, horizontal ? ey : clamp01(ey + o2), 0.7 + 0.5 * on);
       }
-      push(-1, cx, cy, 0, 0, [0, 0, 0], 0, 0.004);
     }
-
-    // Heat: the lamp boils the liquid, treble most of all. A bubble that pops gives the flow a small kick.
-    const boil = o.boil === undefined ? 0.5 : o.boil;
-    const pops = st.bub.update(dt, boil * calmF * (0.5 + 5 * treb + 1.2 * mid));
-    for (const p of pops) push(-1, p.x, p.y, rnd(-1, 1) * 50 * boil, rnd(-1, 1) * 50 * boil, [0, 0, 0], 0, 0.0025);
 
     // A strong beat presses the glass: the liquid is shoved outward from one spot and a bloom of lamp light shows.
     const press = o.press === undefined ? 0.5 : o.press;
@@ -528,14 +511,10 @@
       }
     }
 
-    // Sections.
+    // Sections: a drop sends a wave of drops in along the edges.
     if (s.section === 'drop') {
       st.calm = 0;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * 6.283;
-        drop(i % LAYERS, look, 0.5 + (0.22 * Math.cos(a)) / aspect, 0.5 + 0.22 * Math.sin(a), 1.2);
-        push(-1, 0.5 + (0.22 * Math.cos(a)) / aspect, 0.5 + 0.22 * Math.sin(a), Math.cos(a) * 260, Math.sin(a) * 260, [0, 0, 0], 0, 0.005);
-      }
+      for (let i = 0; i < 8; i++) drop(i % LAYERS, look, undefined, undefined, 1.2);
     } else if (s.section === 'breakdown') st.calm = 1;
   }
 
@@ -590,7 +569,6 @@
       { id: 'fade', label: 'Fade', min: 0, max: 1, default: 0.3 },
       { id: 'flow', label: 'Flow', min: 0, max: 1, default: 0.6 },
       { id: 'lamp', label: 'Projector lamp', min: 0, max: 1, default: 0.5 },
-      { id: 'boil', label: 'Boiling bubbles', min: 0, max: 1, default: 0.5 },
       { id: 'press', label: 'Glass press', min: 0, max: 1, default: 0.5 },
       { id: 'backlight', label: 'Backlight', min: 0, max: 1, default: 0.3 },
       { id: 'contrast', label: 'Colour contrast', min: 0, max: 1, default: 0.7 },
@@ -624,7 +602,6 @@
           uLamp: { value: 0.5 }, uBacklight: { value: 0.3 }, uPressAmt: { value: 0 }, uPressPos: { value: new T.Vector2(0.5, 0.5) },
           uDish: { value: [0, 1, 2].map(() => new T.Vector3()) },
           uCols: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
-          uNB: { value: 0 }, uBub: { value: Array.from({ length: 16 }, () => new T.Vector4()) }, uBubP: { value: new Float32Array(16) },
         }),
       };
       tierName = TIERS[ctx.tier] ? ctx.tier : 'med';
@@ -635,7 +612,7 @@
         t: 0, wheel: Math.random() * 6.28, onsetCd: 0, calm: 0, pre: 0, acc: [0.5, 0.5, 0.5],
         dir: LAYER.map((l) => [Math.cos(l.dir), Math.sin(l.dir)]), drift: LAYER.map(() => [0, 0]),
         off: [[0, 0], [3.7, 1.9], [8.1, 5.3]], pulse: 0,
-        bub: DJV.bubbles.create({ max: 16 }), contrast: 0.7, cols: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]], pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
+        spawns: 0, spawnEdgeMax: 0, filling: false, contrast: 0.7, cols: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]], pressCd: 0, pressAmt: 0, pressPos: [0.5, 0.5], presses: 0,
       };
     },
 
@@ -657,7 +634,9 @@
       if (st.pre > 0) {                    // pre-roll so the first frames are not an empty field, a slice per frame
         const calmSig = { bass: 0.35, mid: 0.4, treble: 0.2, energy: 0.4, onset: 0, swell: 0.2, section: null };
         const n = Math.min(st.pre, 15);
+        st.filling = true;
         for (let i = 0; i < n; i++) { emit(1 / 30, calmSig, look, o, k); flushSplats(); step(1 / 30, o); }
+        st.filling = false;
         st.pre -= n;
       }
       emit(h, s, look, o, k);
@@ -685,7 +664,7 @@
       u.uPulse.value = st.pulse;
       u.uShade.value = 2.5 * (1 / rt.layers[0].texel.y) / 450; // lighting steady across dye resolutions
 
-      // The rig: lamp, backlight, one slowly wandering round projector per layer, bubbles and the press bloom.
+      // The rig: lamp, backlight, one slowly wandering round projector per layer and the press bloom.
       u.uLamp.value = o.lamp === undefined ? 0.5 : o.lamp;
       u.uBacklight.value = o.backlight === undefined ? 0.3 : o.backlight;
       const RAD = [1.3, 1.15, 1.0];
@@ -694,14 +673,11 @@
           0.18 * aspect * Math.cos(st.t * 0.05 * (i + 1) + i * 2.1),
           0.14 * Math.sin(st.t * 0.04 * (i + 1) + i * 1.3), RAD[i]);
       }
-      const bs = st.bub.items;
-      for (let i = 0; i < bs.length; i++) { u.uBub.value[i].set(bs[i].x, bs[i].y, bs[i].r, bs[i].a); u.uBubP.value[i] = bs[i].pop; }
-      u.uNB.value = bs.length;
       for (let i = 0; i < 4; i++) u.uCols.value[i].set(st.cols[i][0], st.cols[i][1], st.cols[i][2]);
       u.uPressAmt.value = st.pressAmt;
       u.uPressPos.value.set(st.pressPos[0], st.pressPos[1]);
       const dbg = ctx.debug;
-      dbg.bubbles = bs.length; dbg.bubblesBorn = st.bub.total; dbg.presses = st.presses;
+      dbg.presses = st.presses; dbg.spawns = st.spawns; dbg.spawnEdgeMax = st.spawnEdgeMax;
     },
 
     render(ctx, target) {
